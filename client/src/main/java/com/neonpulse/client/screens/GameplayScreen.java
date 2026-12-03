@@ -12,6 +12,9 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
+import com.neonpulse.client.objects.player.Player;
+import com.badlogic.gdx.math.Rectangle;
+import com.neonpulse.game.CollisionDetector;
 
 import com.neonpulse.client.level.LevelData;
 import com.neonpulse.client.level.LevelRenderer;
@@ -26,6 +29,8 @@ public class GameplayScreen extends ScreenAdapter {
     private GlyphLayout layout;
 
     private LevelRenderer levelRenderer;
+    private Player player;
+    private boolean gameOver = false;
 
     private float elapsedTime = 0f;
     private float cameraX = 0f;
@@ -51,11 +56,18 @@ public class GameplayScreen extends ScreenAdapter {
         layout = new GlyphLayout();
 
         levelRenderer = new LevelRenderer(shapes);
+        player = new Player();
 
         Gdx.input.setInputProcessor(new InputAdapter() {
 
             @Override
             public boolean keyDown(int keycode) {
+
+                if (keycode == Input.Keys.SPACE
+                        && !paused && !completed && !gameOver) {
+                    player.jump();
+                    return true;
+                }
 
                 if (keycode == Input.Keys.ESCAPE && !completed) {
                     paused = !paused;
@@ -188,22 +200,41 @@ public class GameplayScreen extends ScreenAdapter {
         screenWidth = Gdx.graphics.getWidth();
         screenHeight = Gdx.graphics.getHeight();
 
-        if (!paused && !completed) {
-
+        if (!paused && !completed && !gameOver) {
             elapsedTime += delta;
 
             float maxCameraX =
-                    LevelData.LEVEL_LENGTH - screenWidth;
+                    Math.max(0f, LevelData.LEVEL_LENGTH - screenWidth);
 
-            cameraX = Math.min(
-                    elapsedTime * 150f,
-                    maxCameraX
+            cameraX = Math.min(elapsedTime * 150f, maxCameraX);
+
+
+            // Update player position and collision
+            player.setX(cameraX + playerX);
+            player.update(delta);
+
+            Rectangle playerHitbox = new Rectangle(
+                    player.getX(),
+                    player.getY(),
+                    player.getWidth(),
+                    player.getHeight()
             );
 
-            if (cameraX >= maxCameraX) {
+            // Check falling out of the level
+            if (CollisionDetector.isFallingOut(
+                    playerHitbox, 0f)) {
+                gameOver = true;
+            }
+
+            // Check if player hits a hazard
+            if (player.isDead()) {
+                gameOver = true;
+            } else if (!gameOver && cameraX >= maxCameraX) {
                 completed = true;
             }
+
         }
+
 
         Gdx.gl.glClearColor(
                 0.025f,
@@ -221,6 +252,16 @@ public class GameplayScreen extends ScreenAdapter {
         drawPlayer();
 
         drawHUD();
+
+        if (gameOver) {
+            drawOverlay();
+            drawText(
+                    "GAME OVER - PRESS R TO RESTART",
+                    screenHeight / 2f,
+                    Color.RED,
+                    1.3f
+            );
+        }
 
         if (paused) {
             drawPauseMenu();
@@ -254,39 +295,8 @@ public class GameplayScreen extends ScreenAdapter {
     }
 
     private void drawPlayer() {
-
         shapes.begin(ShapeRenderer.ShapeType.Filled);
-
-        // Player glow
-        shapes.setColor(
-                0.45f,
-                0.1f,
-                0.8f,
-                1f
-        );
-
-        shapes.rect(
-                playerX - 5,
-                LevelData.GROUND_Y - 5,
-                LevelData.PLAYER_SIZE + 10,
-                LevelData.PLAYER_SIZE + 10
-        );
-
-        // Player cube
-        shapes.setColor(
-                0.8f,
-                0.2f,
-                1f,
-                1f
-        );
-
-        shapes.rect(
-                playerX,
-                LevelData.GROUND_Y,
-                LevelData.PLAYER_SIZE,
-                LevelData.PLAYER_SIZE
-        );
-
+        player.render(shapes, cameraX);
         shapes.end();
     }
 
@@ -592,6 +602,9 @@ public class GameplayScreen extends ScreenAdapter {
     }
 
     private void restartLevel() {
+
+        player.reset();
+        gameOver = false;
 
         elapsedTime = 0f;
         cameraX = 0f;
