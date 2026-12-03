@@ -1,5 +1,6 @@
 package com.neonpulse.client.level;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.math.Rectangle;
 import com.neonpulse.client.systems.SongConfig;
 import com.neonpulse.game.Obstacle;
@@ -13,6 +14,7 @@ public class LevelData {
     public static final float GROUND_Y = 90f;
     public static final float PLAYER_X = 150f;
     public static final float PLAYER_SIZE = 40f;
+    public static final float JUMP_HEIGHT = 130f;
 
     public static final float PLATFORM_HEIGHT = 15f;
     public static final float SPIKE_WIDTH = 35f;
@@ -86,28 +88,30 @@ public class LevelData {
 
         int bar = start + 1;
         while (bar <= lastPlayableBar) {
-            int phrase = ((bar - (start + 1)) / 4) % 3;
+            int phrase = ((bar - (start + 1)) / 2) % 3;
 
             if (phrase == 0) {
                 b.addSpikeForJumpAt(bar, 1f);
                 b.addSpikeForJumpAt(bar, 3f);
+                bar++;
             } else if (phrase == 1) {
                 b.addBeatCueAt(bar, 1f, GROUND_Y);
-                b.addPlatformAt(bar, 1.5f, 2.0f, 90f);
+                b.addPlatformAt(bar, 1.65f, 1.75f, 90f);
                 if (bar + 1 <= lastPlayableBar) {
                     b.addPlatformJumpCueAt(bar, 3f, 90f);
-                    b.addPlatformAt(bar, 3.5f, 2.0f, 165f);
+                    b.addPlatformAt(bar, 3.65f, 1.75f, 165f);
                     b.addPlatformJumpCueAt(bar + 1, 1f, 165f);
-                    b.addSpikeAt(bar + 1, 2.5f, GROUND_Y);
+                    b.addSpikeForJumpAt(bar + 1, 3f);
                 }
                 bar += 2;
-                continue;
             } else {
                 b.addSpikeForJumpAt(bar, 1f);
-                b.addSpikeForJumpAt(bar, 2f);
-                b.addSpikeForJumpAt(bar, 4f);
+                b.addSpikeForJumpAt(bar, 3f);
+                if (bar + 1 <= lastPlayableBar) {
+                    b.addSpikeForJumpAt(bar + 1, 2f);
+                }
+                bar += 2;
             }
-            bar++;
         }
 
         return b.build();
@@ -129,7 +133,6 @@ public class LevelData {
             return PLAYER_X + PLAYER_SIZE / 2f + beat * config.getPixelsPerBeat();
         }
 
-        /** Places a ground BeatCue on (bar, beatInBar) and centers a spike at the jump's apex. */
         public Builder addSpikeForJumpAt(int bar, float beatInBar) {
             float jumpBeat = config.barBeatToBeat(bar, beatInBar);
             addBeatCue(jumpBeat, GROUND_Y);
@@ -185,7 +188,39 @@ public class LevelData {
             return this;
         }
 
+        private void validateTrajectories() {
+            float airtime = Math.max(0.25f, config.getJumpDurationSeconds());
+            float gravity = 8f * JUMP_HEIGHT / (airtime * airtime);
+            float v0 = 4f * JUMP_HEIGHT / airtime;
+            float speedX = config.getPixelsPerBeat() / config.getSecondsPerBeat();
+            float step = 1f / 120f;
+
+            Rectangle simBox = new Rectangle();
+            for (BeatCue cue : beatCues) {
+                float x = cue.getWorldX() - PLAYER_SIZE / 2f;
+                float y = cue.getY();
+                float vy = v0;
+
+                for (float t = step; t <= airtime * 1.4f; t += step) {
+                    x += speedX * step;
+                    y += vy * step - 0.5f * gravity * step * step;
+                    vy -= gravity * step;
+                    if (y <= GROUND_Y) {
+                        break;
+                    }
+                    simBox.set(x, y, PLAYER_SIZE, PLAYER_SIZE);
+                    for (Obstacle spike : spikes) {
+                        if (spike.collidesWith(simBox) && Gdx.app != null) {
+                            Gdx.app.error("LevelData",
+                                    "Trajectory clash detected on cue at Bar " + cue.getBar() + "." + (int) cue.getBeatInBar());
+                        }
+                    }
+                }
+            }
+        }
+
         public LevelData build() {
+            validateTrajectories();
             return new LevelData(config, platforms, spikes, spikeVisuals, beatCues);
         }
     }

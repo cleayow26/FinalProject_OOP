@@ -1,24 +1,23 @@
 package com.neonpulse.client.systems;
 
-/**
- * Musician-friendly track configuration anchored to Bar 1, Beat 1.
- */
 public class SongConfig {
 
     private final String id;
     private final String title;
+    private final String subtitle;
     private final String musicKey;
     private final float bpm;
     private final int beatsPerBar;
-    private final float bar1OffsetSeconds; // Exact timestamp in the .ogg where Bar 1, Beat 1 lands
-    private final float startBar;          // 1-indexed bar where gameplay starts (e.g. 1.0f)
-    private final float endBar;            // 1-indexed bar where the stage finishes (e.g. 17.0f)
+    private final float bar1OffsetSeconds;
+    private final float startBar;
+    private final float endBar;
     private final float pixelsPerBeat;
     private final float jumpDurationBeats;
 
     public SongConfig(
             String id,
             String title,
+            String subtitle,
             String musicKey,
             float bpm,
             int beatsPerBar,
@@ -36,6 +35,7 @@ public class SongConfig {
         }
         this.id = id;
         this.title = title;
+        this.subtitle = subtitle;
         this.musicKey = musicKey;
         this.bpm = bpm;
         this.beatsPerBar = beatsPerBar;
@@ -47,31 +47,32 @@ public class SongConfig {
     }
 
     public static SongConfig stage1() {
-            return new SongConfig(
-                    "stage-1",
-                    "STAGE 1",
-                    "bgm_stage1",
-                    120f,
-                    4,
-                    0.0f,
-                    1.0f,
-                    65.0f,
-                    240f,
-                    1.0f
-            );
-        }
-
+        return new SongConfig(
+                "stage-1",
+                "STAGE 1",
+                "120 BPM",
+                "bgm_stage1",
+                120f,
+                4,
+                0.0f,
+                1.0f,
+                65.0f,
+                240f,
+                1.0f
+        );
+    }
 
     public static SongConfig stage2() {
         return new SongConfig(
                 "stage-2",
                 "STAGE 2",
+                "96 BPM (I made it Half time)",
                 "bgm_stage2",
-                96f,
+                192f,
                 4,
                 0.0f,
                 1.0f,
-                68.0f,
+                130.0f,
                 240f,
                 1.0f
         );
@@ -130,6 +131,7 @@ public class SongConfig {
 
     public String getId() { return id; }
     public String getTitle() { return title; }
+    public String getSubtitle() { return subtitle; }
     public String getMusicKey() { return musicKey; }
     public float getBpm() { return bpm; }
     public int getBeatsPerBar() { return beatsPerBar; }

@@ -70,7 +70,7 @@ public class MainMenuScreen extends ScreenAdapter {
 
                 if (insideButton(x, y, startX, startY)) {
 
-                    game.setScreen(new GameplayScreen(game));
+                    game.setScreen(new LevelSelectScreen(game));
                     dispose();
 
                     return true;
@@ -140,7 +140,6 @@ public class MainMenuScreen extends ScreenAdapter {
 
         shapes.begin(ShapeRenderer.ShapeType.Line);
 
-        // Neon grid
         shapes.setColor(0.15f, 0.1f, 0.3f, 0.35f);
 
         for (int x = 0; x < width; x += 60) {
@@ -151,7 +150,6 @@ public class MainMenuScreen extends ScreenAdapter {
             shapes.line(0, y, width, y);
         }
 
-        // Animated neon line
         float pulse = 0.5f + 0.5f *
                 (float) Math.sin(time * 2f);
 
@@ -171,7 +169,6 @@ public class MainMenuScreen extends ScreenAdapter {
 
         shapes.begin(ShapeRenderer.ShapeType.Filled);
 
-        // Start button
         shapes.setColor(0.25f, 0.08f, 0.45f, 1f);
 
         shapes.rect(
@@ -190,7 +187,6 @@ public class MainMenuScreen extends ScreenAdapter {
                 3
         );
 
-        // Exit button
         shapes.setColor(0.15f, 0.08f, 0.25f, 1f);
 
         shapes.rect(
@@ -216,7 +212,6 @@ public class MainMenuScreen extends ScreenAdapter {
 
         batch.begin();
 
-        // Main title
         font.getData().setScale(4f);
         font.setColor(purple);
 
@@ -231,7 +226,6 @@ public class MainMenuScreen extends ScreenAdapter {
                 height * 0.72f
         );
 
-        // Subtitle
         font.getData().setScale(1.2f);
         font.setColor(cyan);
 
@@ -246,7 +240,6 @@ public class MainMenuScreen extends ScreenAdapter {
                 height * 0.62f
         );
 
-        // Start button
         font.getData().setScale(1.6f);
         font.setColor(Color.WHITE);
 
@@ -261,7 +254,6 @@ public class MainMenuScreen extends ScreenAdapter {
                 startY + 38
         );
 
-        // Exit button
         String exitText = "EXIT";
 
         layout.setText(font, exitText);
@@ -273,7 +265,6 @@ public class MainMenuScreen extends ScreenAdapter {
                 exitY + 38
         );
 
-        // Footer
         font.getData().setScale(0.9f);
         font.setColor(Color.LIGHT_GRAY);
 

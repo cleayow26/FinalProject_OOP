@@ -50,14 +50,18 @@ public class Player extends GameObject {
         this.x = x;
     }
 
-    /** True when grounded or within the pre-landing input buffer window. */
     public boolean canAcceptJumpInput() {
+        float distanceToSurface = y - surfaceBelow(y);
+
         if (state instanceof RunningState) {
-            return true;
+            return Math.abs(distanceToSurface) <= 0.5f;
         }
+
         if (state instanceof FallingState) {
-            return (y - surfaceBelow(y)) <= LANDING_BUFFER_REACH_PX;
+            return distanceToSurface >= 0f
+                    && distanceToSurface <= LANDING_BUFFER_REACH_PX;
         }
+
         return false;
     }
 

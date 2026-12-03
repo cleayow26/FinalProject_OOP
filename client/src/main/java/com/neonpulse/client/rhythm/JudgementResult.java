@@ -4,19 +4,31 @@ public record JudgementResult(
         Judgement judgement,
         float signedOffsetMs,
         float targetBeat,
-        int targetBar,
+        int bar,
         float beatInBar,
-        boolean scored
+        boolean scored,
+        int penaltyPoints
 ) {
+
+    public boolean isPenalty() {
+        return penaltyPoints > 0;
+    }
+
     public String getHeaderLabel() {
-        return scored ? judgement.name() : "FREE JUMP";
+        if (isPenalty()) {
+            return "OFF-BEAT SPAM -" + penaltyPoints;
+        }
+        if (!scored) {
+            return "ON-BEAT HOP";
+        }
+        return judgement.name();
     }
 
     public String getTimingLabel() {
-        if (Math.abs(signedOffsetMs) < 10f) {
-            return "ON BEAT";
-        }
-        int rounded = Math.round(signedOffsetMs);
-        return rounded < 0 ? (rounded + "ms EARLY") : ("+" + rounded + "ms LATE");
+        float absMs = Math.abs(signedOffsetMs);
+        String direction = absMs < 3f ? "ON BEAT"
+                : (signedOffsetMs < 0f ? String.format("%.0fms EARLY", absMs)
+                : String.format("%.0fms LATE", absMs));
+        return String.format("BAR %d.%d | %s", bar, (int) Math.floor(beatInBar), direction);
     }
 }

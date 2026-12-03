@@ -30,7 +30,8 @@ public class BeatJudgementEngine {
         return strategy;
     }
 
-    public JudgementResult evaluateInput(float effectiveSongTime) {
+
+    public JudgementResult evaluateInput(float effectiveSongTime, boolean canAcceptJumpInput) {
         SongConfig config = level.getConfig();
         float maxCueGrabSec = Math.min(config.getSecondsPerBeat() * 0.48f, strategy.getMissWindowMs() / 1000f);
 
@@ -38,23 +39,24 @@ public class BeatJudgementEngine {
         float closestAbsSec = Float.MAX_VALUE;
         float closestSignedSec = 0f;
 
-        for (BeatCue cue : level.getBeatCues()) {
-            if (cue.isResolved()) {
-                continue;
-            }
-            float cueTime = config.beatToSongTime(cue.getBeat());
-            float signedSec = effectiveSongTime - cueTime;
-            float absSec = Math.abs(signedSec);
-            if (absSec <= maxCueGrabSec && absSec < closestAbsSec) {
-                closestAbsSec = absSec;
-                closestSignedSec = signedSec;
-                closestCue = cue;
+        if (canAcceptJumpInput) {
+            for (BeatCue cue : level.getBeatCues()) {
+                if (cue.isResolved()) {
+                    continue;
+                }
+                float cueTime = config.beatToSongTime(cue.getBeat());
+                float signedSec = effectiveSongTime - cueTime;
+                float absSec = Math.abs(signedSec);
+                if (absSec <= maxCueGrabSec && absSec < closestAbsSec) {
+                    closestAbsSec = absSec;
+                    closestSignedSec = signedSec;
+                    closestCue = cue;
+                }
             }
         }
 
-        JudgementResult result;
         if (closestCue != null) {
-            result = strategy.evaluate(
+            JudgementResult result = strategy.evaluate(
                     closestSignedSec * 1000f,
                     closestCue.getBeat(),
                     closestCue.getBar(),
@@ -63,23 +65,45 @@ public class BeatJudgementEngine {
             );
             closestCue.markJudged(result.judgement());
             recordScoredResult(result);
-        } else {
-            // Unscored free jump: show beat accuracy feedback without farming ScoreManager points
-            float currentBeat = config.songTimeToBeat(effectiveSongTime);
-            float nearestBeat = Math.round(currentBeat);
-            float beatTime = config.beatToSongTime(nearestBeat);
-            float signedMs = (effectiveSongTime - beatTime) * 1000f;
-            result = strategy.evaluate(
-                    signedMs,
-                    nearestBeat,
-                    config.beatToBarNumber(nearestBeat),
-                    config.beatToBeatInBar(nearestBeat),
-                    false
-            );
-            showFeedbackOnly(result);
+            return result;
         }
 
-        return result;
+        float currentBeat = config.songTimeToBeat(effectiveSongTime);
+        float nearestBeat = Math.round(currentBeat);
+        float beatTime = config.beatToSongTime(nearestBeat);
+        float signedMs = (effectiveSongTime - beatTime) * 1000f;
+        float absMs = Math.abs(signedMs);
+
+        int bar = config.beatToBarNumber(nearestBeat);
+        float beatInBar = config.beatToBeatInBar(nearestBeat);
+
+        if (!canAcceptJumpInput || absMs > strategy.getFreeJumpMaxDelayMs()) {
+            int penalty = strategy.getSpamPenaltyPoints();
+            scoreManager.applyPenalty(penalty);
+            JudgementResult penaltyResult = new JudgementResult(
+                    Judgement.MISS,
+                    signedMs,
+                    nearestBeat,
+                    bar,
+                    beatInBar,
+                    false,
+                    penalty
+            );
+            showFeedbackOnly(penaltyResult);
+            return penaltyResult;
+        }
+
+        JudgementResult onBeatHop = new JudgementResult(
+                Judgement.GOOD,
+                signedMs,
+                nearestBeat,
+                bar,
+                beatInBar,
+                false,
+                0
+        );
+        showFeedbackOnly(onBeatHop);
+        return onBeatHop;
     }
 
     public void update(float effectiveSongTime, float delta) {
@@ -103,7 +127,8 @@ public class BeatJudgementEngine {
                         cue.getBeat(),
                         cue.getBar(),
                         cue.getBeatInBar(),
-                        true
+                        true,
+                        0
                 );
                 recordScoredResult(miss);
             }

@@ -28,6 +28,7 @@ public class GameplayScreen extends ScreenAdapter {
 
     private final Game game;
     private final LevelData levelData;
+    private final JudgementStrategy initialStrategy;
 
     private ShapeRenderer shapes;
     private SpriteBatch batch;
@@ -50,12 +51,17 @@ public class GameplayScreen extends ScreenAdapter {
     private float screenHeight;
 
     public GameplayScreen(Game game) {
-        this(game, LevelData.createStageLevel(SongConfig.stage1()));
+        this(game, LevelData.createStageLevel(SongConfig.stage1()), new StandardJudgementStrategy());
     }
 
     public GameplayScreen(Game game, LevelData levelData) {
+        this(game, levelData, new StandardJudgementStrategy());
+    }
+
+    public GameplayScreen(Game game, LevelData levelData, JudgementStrategy initialStrategy) {
         this.game = game;
         this.levelData = levelData;
+        this.initialStrategy = initialStrategy;
     }
 
     @Override
@@ -72,7 +78,7 @@ public class GameplayScreen extends ScreenAdapter {
         judgementEngine = new BeatJudgementEngine(
                 levelData,
                 scoreManager,
-                new StandardJudgementStrategy()
+                initialStrategy
         );
         player = new Player(levelData);
 
@@ -85,10 +91,17 @@ public class GameplayScreen extends ScreenAdapter {
 
                 if (keycode == Input.Keys.SPACE
                         && !paused && !completed && !gameOver) {
-                    if (player.canAcceptJumpInput()) {
-                        judgementEngine.evaluateInput(songClock.getEffectiveSongTime());
+                    boolean canJump = player.canAcceptJumpInput();
+
+                    judgementEngine.evaluateInput(
+                            songClock.getEffectiveSongTime(),
+                            canJump
+                    );
+
+                    if (canJump) {
+                        player.jump();
                     }
-                    player.jump();
+
                     return true;
                 }
 
@@ -104,6 +117,11 @@ public class GameplayScreen extends ScreenAdapter {
 
                 if (keycode == Input.Keys.R) {
                     restartLevel();
+                    return true;
+                }
+
+                if (keycode == Input.Keys.L && (paused || completed || gameOver)) {
+                    openLevelSelect();
                     return true;
                 }
 
@@ -149,22 +167,17 @@ public class GameplayScreen extends ScreenAdapter {
 
                 if (completed) {
 
-                    if (insideButton(
-                            x, y,
-                            width / 2f - 130,
-                            height / 2f - 65,
-                            260, 55)) {
-
+                    if (insideButton(x, y, width / 2f - 130, height / 2f - 45, 260, 46)) {
                         restartLevel();
                         return true;
                     }
 
-                    if (insideButton(
-                            x, y,
-                            width / 2f - 130,
-                            height / 2f - 135,
-                            260, 55)) {
+                    if (insideButton(x, y, width / 2f - 130, height / 2f - 102, 260, 46)) {
+                        openLevelSelect();
+                        return true;
+                    }
 
+                    if (insideButton(x, y, width / 2f - 130, height / 2f - 159, 260, 46)) {
                         returnToMenu();
                         return true;
                     }
@@ -174,33 +187,23 @@ public class GameplayScreen extends ScreenAdapter {
 
                 if (paused) {
 
-                    if (insideButton(
-                            x, y,
-                            width / 2f - 130,
-                            height / 2f + 5,
-                            260, 50)) {
-
+                    if (insideButton(x, y, width / 2f - 130, height / 2f + 22, 260, 46)) {
                         paused = false;
                         songClock.resume();
                         return true;
                     }
 
-                    if (insideButton(
-                            x, y,
-                            width / 2f - 130,
-                            height / 2f - 60,
-                            260, 50)) {
-
+                    if (insideButton(x, y, width / 2f - 130, height / 2f - 35, 260, 46)) {
                         restartLevel();
                         return true;
                     }
 
-                    if (insideButton(
-                            x, y,
-                            width / 2f - 130,
-                            height / 2f - 125,
-                            260, 50)) {
+                    if (insideButton(x, y, width / 2f - 130, height / 2f - 92, 260, 46)) {
+                        openLevelSelect();
+                        return true;
+                    }
 
+                    if (insideButton(x, y, width / 2f - 130, height / 2f - 149, 260, 46)) {
                         returnToMenu();
                         return true;
                     }
@@ -208,13 +211,7 @@ public class GameplayScreen extends ScreenAdapter {
                     return true;
                 }
 
-
-                if (!gameOver && insideButton(
-                        x, y,
-                        width - 85,
-                        height - 65,
-                        55, 45)) {
-
+                if (!gameOver && insideButton(x, y, width - 85, height - 65, 55, 45)) {
                     paused = true;
                     songClock.pause();
                     return true;
@@ -233,7 +230,6 @@ public class GameplayScreen extends ScreenAdapter {
             float width,
             float height
     ) {
-
         return x >= bx
                 && x <= bx + width
                 && y >= by
@@ -272,13 +268,7 @@ public class GameplayScreen extends ScreenAdapter {
             }
         }
 
-        Gdx.gl.glClearColor(
-                0.025f,
-                0.025f,
-                0.075f,
-                1f
-        );
-
+        Gdx.gl.glClearColor(0.025f, 0.025f, 0.075f, 1f);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
 
         float currentBeat = songClock.getCurrentBeat();
@@ -299,10 +289,10 @@ public class GameplayScreen extends ScreenAdapter {
         if (gameOver) {
             drawOverlay();
             drawText(
-                    "GAME OVER - PRESS R TO RESTART",
+                    "GAME OVER - R: RESTART | L: STAGE SELECT | M: MENU",
                     screenHeight / 2f,
                     Color.RED,
-                    1.3f
+                    1.2f
             );
         }
 
@@ -316,9 +306,7 @@ public class GameplayScreen extends ScreenAdapter {
     }
 
     private void drawBackground(float beatPulse) {
-
         shapes.begin(ShapeRenderer.ShapeType.Line);
-
         shapes.setColor(
                 0.13f + beatPulse * 0.05f,
                 0.09f,
@@ -329,7 +317,6 @@ public class GameplayScreen extends ScreenAdapter {
         for (int y = (int) LevelData.GROUND_Y; y < screenHeight; y += 60) {
             shapes.line(0, y, screenWidth, y);
         }
-
         shapes.end();
     }
 
@@ -339,10 +326,6 @@ public class GameplayScreen extends ScreenAdapter {
         shapes.end();
     }
 
-    /**
-     * Bottom rhythm pulse bar inside y = 0..70 (below your ground strip).
-     * Paired beat ticks glide inward and collide at center on every beat.
-     */
     private void drawRhythmPulseBar(float beatProgress, float beatPulse) {
         float barWidth = Math.min(460f, screenWidth - 80f);
         float barHeight = 20f;
@@ -409,7 +392,7 @@ public class GameplayScreen extends ScreenAdapter {
 
         batch.begin();
 
-        font.getData().setScale(res.scored() ? 2.1f : 1.5f);
+        font.getData().setScale(res.scored() || res.isPenalty() ? 2.0f : 1.4f);
         font.setColor(baseColor.r, baseColor.g, baseColor.b, alpha);
         String label = res.getHeaderLabel();
         layout.setText(font, label);
@@ -425,6 +408,9 @@ public class GameplayScreen extends ScreenAdapter {
     }
 
     private Color judgementColor(JudgementResult result) {
+        if (result.isPenalty()) {
+            return Color.ORANGE;
+        }
         if (!result.scored()) {
             return Color.LIGHT_GRAY;
         }
@@ -447,16 +433,14 @@ public class GameplayScreen extends ScreenAdapter {
 
         font.draw(
                 batch,
-                "NEON PULSE — " + cfg.getTitle(),
+                "NEON PULSE - " + cfg.getTitle(),
                 30,
                 screenHeight - 30
         );
 
         font.getData().setScale(1.2f);
 
-        String percentage =
-                String.format("%d%%", (int) (progress * 100));
-
+        String percentage = String.format("%d%%", (int) (progress * 100));
         layout.setText(font, percentage);
 
         font.draw(
@@ -470,7 +454,7 @@ public class GameplayScreen extends ScreenAdapter {
         font.setColor(Color.CYAN);
 
         String stats = String.format(
-                "BAR %d.%d  |  SCORE: %d  |  COMBO: %dx  |  ACC: %.1f%%  |  [%s]  |  BPM: %.0f  |  OFFSET: %+.0fms",
+                "BAR %d.%d | SCORE: %d | COMBO: %dx | ACC: %.1f%% | [%s] | BPM: %.0f | OFFSET: %+.0fms",
                 cfg.beatToBarNumber(currentBeat),
                 (int) Math.floor(cfg.beatToBeatInBar(currentBeat)),
                 scoreManager.getScore(),
@@ -492,7 +476,7 @@ public class GameplayScreen extends ScreenAdapter {
         font.setColor(Color.LIGHT_GRAY);
         font.draw(
                 batch,
-                "SPACE: JUMP ON BEAT  |  ESC: PAUSE  |  R: RESTART  |  1/2: MODE  |  [/]: OFFSET",
+                "SPACE: JUMP ON BEAT | ESC: PAUSE | R: RESTART | 1/2: MODE | [/]: OFFSET",
                 30,
                 screenHeight - 108
         );
@@ -502,282 +486,138 @@ public class GameplayScreen extends ScreenAdapter {
         shapes.begin(ShapeRenderer.ShapeType.Filled);
 
         shapes.setColor(0.18f, 0.12f, 0.3f, 1f);
-
-        shapes.rect(
-                30,
-                screenHeight - 90,
-                screenWidth - 60,
-                8
-        );
+        shapes.rect(30, screenHeight - 90, screenWidth - 60, 8);
 
         shapes.setColor(0f, 0.85f, 1f, 1f);
-
-        shapes.rect(
-                30,
-                screenHeight - 90,
-                (screenWidth - 60) * progress,
-                8
-        );
+        shapes.rect(30, screenHeight - 90, (screenWidth - 60) * progress, 8);
 
         shapes.setColor(0.35f, 0.12f, 0.55f, 1f);
-
-        shapes.rect(
-                screenWidth - 85,
-                screenHeight - 65,
-                55,
-                45
-        );
+        shapes.rect(screenWidth - 85, screenHeight - 65, 55, 45);
 
         shapes.end();
 
         batch.begin();
-
         font.getData().setScale(1.2f);
         font.setColor(Color.WHITE);
-
-        font.draw(
-                batch,
-                "II",
-                screenWidth - 68,
-                screenHeight - 35
-        );
-
+        font.draw(batch, "II", screenWidth - 68, screenHeight - 35);
         batch.end();
     }
 
     private void drawPauseMenu() {
-
         drawOverlay();
 
-        drawPanel(
-                screenWidth / 2f - 180,
-                screenHeight / 2f - 160,
-                360,
-                320
-        );
+        drawPanel(screenWidth / 2f - 180, screenHeight / 2f - 175, 360, 355);
 
-        drawButton(
-                "RESUME",
-                screenWidth / 2f - 130,
-                screenHeight / 2f + 5,
-                260,
-                50,
-                Color.CYAN
-        );
+        drawButton("RESUME", screenWidth / 2f - 130, screenHeight / 2f + 22, 260, 46, Color.CYAN);
+        drawButton("RESTART", screenWidth / 2f - 130, screenHeight / 2f - 35, 260, 46, Color.MAGENTA);
+        drawButton("STAGE SELECT", screenWidth / 2f - 130, screenHeight / 2f - 92, 260, 46, Color.YELLOW);
+        drawButton("MAIN MENU", screenWidth / 2f - 130, screenHeight / 2f - 149, 260, 46, Color.PURPLE);
 
-        drawButton(
-                "RESTART",
-                screenWidth / 2f - 130,
-                screenHeight / 2f - 60,
-                260,
-                50,
-                Color.MAGENTA
-        );
-
-        drawButton(
-                "MAIN MENU",
-                screenWidth / 2f - 130,
-                screenHeight / 2f - 125,
-                260,
-                50,
-                Color.PURPLE
-        );
-
-        drawTitle(
-                "PAUSED",
-                screenHeight / 2f + 115
-        );
+        drawTitle("PAUSED", screenHeight / 2f + 135);
     }
 
     private void drawLevelComplete() {
-
         drawOverlay();
 
-        drawPanel(
-                screenWidth / 2f - 220,
-                screenHeight / 2f - 170,
-                440,
-                340
-        );
+        drawPanel(screenWidth / 2f - 220, screenHeight / 2f - 185, 440, 375);
 
-        drawTitle(
-                "LEVEL COMPLETE!",
-                screenHeight / 2f + 115
-        );
+        drawTitle("LEVEL COMPLETE!", screenHeight / 2f + 135);
 
         drawText(
-                String.format("SCORE: %d  |  MAX COMBO: %d  |  ACC: %.1f%%",
+                String.format("SCORE: %d | MAX COMBO: %d | ACC: %.1f%%",
                         scoreManager.getScore(), scoreManager.getMaxCombo(), scoreManager.getAccuracy()),
-                screenHeight / 2f + 62,
+                screenHeight / 2f + 80,
                 Color.CYAN,
-                1.05f
-        );
-
-        drawText(
-                String.format("PERFECT: %d   GOOD: %d   MISS: %d",
-                        scoreManager.getPerfectCount(), scoreManager.getGoodCount(), scoreManager.getMissCount()),
-                screenHeight / 2f + 30,
-                Color.LIGHT_GRAY,
                 1.0f
         );
 
-        drawButton(
-                "RETRY",
-                screenWidth / 2f - 130,
-                screenHeight / 2f - 65,
-                260,
-                55,
-                Color.CYAN
+        drawText(
+                String.format("PERFECT: %d | GOOD: %d | MISS: %d | SPAM: %d",
+                        scoreManager.getPerfectCount(), scoreManager.getGoodCount(),
+                        scoreManager.getMissCount(), scoreManager.getPenaltyCount()),
+                screenHeight / 2f + 48,
+                Color.LIGHT_GRAY,
+                0.95f
         );
 
-        drawButton(
-                "MAIN MENU",
-                screenWidth / 2f - 130,
-                screenHeight / 2f - 135,
-                260,
-                55,
-                Color.MAGENTA
-        );
+        drawButton("RETRY", screenWidth / 2f - 130, screenHeight / 2f - 45, 260, 46, Color.CYAN);
+        drawButton("STAGE SELECT", screenWidth / 2f - 130, screenHeight / 2f - 102, 260, 46, Color.YELLOW);
+        drawButton("MAIN MENU", screenWidth / 2f - 130, screenHeight / 2f - 159, 260, 46, Color.MAGENTA);
     }
 
     private void drawOverlay() {
-
         Gdx.gl.glEnable(GL20.GL_BLEND);
-
-        Gdx.gl.glBlendFunc(
-                GL20.GL_SRC_ALPHA,
-                GL20.GL_ONE_MINUS_SRC_ALPHA
-        );
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
 
         shapes.begin(ShapeRenderer.ShapeType.Filled);
-
         shapes.setColor(0f, 0f, 0f, 0.8f);
-
-        shapes.rect(
-                0,
-                0,
-                screenWidth,
-                screenHeight
-        );
-
+        shapes.rect(0, 0, screenWidth, screenHeight);
         shapes.end();
 
         Gdx.gl.glDisable(GL20.GL_BLEND);
     }
 
-    private void drawPanel(
-            float x,
-            float y,
-            float width,
-            float height
-    ) {
-
+    private void drawPanel(float x, float y, float width, float height) {
         shapes.begin(ShapeRenderer.ShapeType.Filled);
-
         shapes.setColor(0.09f, 0.055f, 0.19f, 1f);
-
         shapes.rect(x, y, width, height);
-
         shapes.setColor(Color.CYAN);
-
-        shapes.rect(
-                x,
-                y + height - 4,
-                width,
-                4
-        );
-
+        shapes.rect(x, y + height - 4, width, 4);
         shapes.end();
     }
 
-    private void drawButton(
-            String text,
-            float x,
-            float y,
-            float width,
-            float height,
-            Color accent
-    ) {
-
+    private void drawButton(String text, float x, float y, float width, float height, Color accent) {
         shapes.begin(ShapeRenderer.ShapeType.Filled);
-
         shapes.setColor(0.20f, 0.09f, 0.34f, 1f);
-
         shapes.rect(x, y, width, height);
-
         shapes.setColor(accent);
-
-        shapes.rect(
-                x,
-                y + height - 3,
-                width,
-                3
-        );
-
+        shapes.rect(x, y + height - 3, width, 3);
         shapes.end();
 
         batch.begin();
-
-        font.getData().setScale(1.3f);
+        font.getData().setScale(1.2f);
         font.setColor(Color.WHITE);
-
         layout.setText(font, text);
-
         font.draw(
                 batch,
                 text,
                 x + (width - layout.width) / 2f,
                 y + (height + layout.height) / 2f
         );
-
         batch.end();
     }
 
     private void drawTitle(String text, float y) {
-
-        drawText(text, y, Color.WHITE, 2.3f);
+        drawText(text, y, Color.WHITE, 2.1f);
     }
 
-    private void drawText(
-            String text,
-            float y,
-            Color color,
-            float scale
-    ) {
-
+    private void drawText(String text, float y, Color color, float scale) {
         batch.begin();
-
         font.getData().setScale(scale);
         font.setColor(color);
-
         layout.setText(font, text);
-
-        font.draw(
-                batch,
-                text,
-                (screenWidth - layout.width) / 2f,
-                y
-        );
-
+        font.draw(batch, text, (screenWidth - layout.width) / 2f, y);
         batch.end();
     }
 
     private void restartLevel() {
-
         scoreManager.reset();
         judgementEngine.reset();
         player.reset();
         gameOver = false;
-
         cameraX = 0f;
-
         paused = false;
         completed = false;
         songClock.start();
     }
 
-    private void returnToMenu() {
+    private void openLevelSelect() {
+        songClock.stop();
+        game.setScreen(new LevelSelectScreen(game));
+        dispose();
+    }
 
+    private void returnToMenu() {
         songClock.stop();
         game.setScreen(new MainMenuScreen(game));
         dispose();
@@ -785,7 +625,6 @@ public class GameplayScreen extends ScreenAdapter {
 
     @Override
     public void dispose() {
-
         if (shapes != null) shapes.dispose();
         if (batch != null) batch.dispose();
         if (font != null) font.dispose();
