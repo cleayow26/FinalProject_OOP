@@ -1,4 +1,3 @@
-
 package com.neonpulse.client.screens;
 
 import com.badlogic.gdx.Game;
@@ -12,32 +11,44 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Rectangle;
+import com.neonpulse.client.level.LevelData;
+import com.neonpulse.client.progression.ProgressionManager;
 
 public class LevelSelectScreen extends ScreenAdapter {
 
     private final Game game;
 
-    private ShapeRenderer shapes;
+    private ShapeRenderer shape;
     private SpriteBatch batch;
+    private BitmapFont titleFont;
     private BitmapFont font;
+    private BitmapFont smallFont;
     private GlyphLayout layout;
 
-    private float width;
-    private float height;
-    private float time;
+    private final Color background =
+            new Color(0.025f, 0.035f, 0.09f, 1f);
 
-    private int selectedLevel = 0;
+    private final Color cyan =
+            new Color(0.1f, 0.9f, 1f, 1f);
+
+    private final Color purple =
+            new Color(0.65f, 0.35f, 1f, 1f);
+
+    private final Color green =
+            new Color(0.2f, 1f, 0.65f, 1f);
+
+    private final Color gold =
+            new Color(1f, 0.75f, 0.2f, 1f);
+
+    private final Color muted =
+            new Color(0.55f, 0.62f, 0.75f, 1f);
 
     private final String[] levelNames = {
             "NEON CITY",
             "CYBER RUSH",
             "PULSE DIMENSION"
-    };
-
-    private final String[] descriptions = {
-            "ENTER THE NEON WORLD",
-            "FEEL THE SPEED",
-            "MASTER THE RHYTHM"
     };
 
     private final String[] difficulties = {
@@ -46,62 +57,91 @@ public class LevelSelectScreen extends ScreenAdapter {
             "HARD"
     };
 
-    private final Color[] accents = {
-            new Color(0f, 0.85f, 1f, 1f),
-            new Color(0.7f, 0.2f, 1f, 1f),
-            new Color(1f, 0.15f, 0.45f, 1f)
+    private final String[] descriptions = {
+            "Start your rhythm journey.",
+            "Challenge your timing and reflexes.",
+            "Master the ultimate rhythm challenge."
     };
 
-    private final float cardWidth = 260f;
-    private final float cardHeight = 300f;
+    private final Color[] levelColors = {
+            cyan,
+            purple,
+            gold
+    };
 
-    private float cardStartX;
-    private float cardY;
+    private final Rectangle[] levelCards = {
+            new Rectangle(),
+            new Rectangle(),
+            new Rectangle()
+    };
 
-    private float playX;
-    private float playY;
-    private float backX;
-    private float backY;
+    private final Rectangle playButton = new Rectangle();
+    private final Rectangle backButton = new Rectangle();
 
+    private int selectedLevel = 0;
+
+    private boolean transitioning = false;
     private boolean disposed = false;
+
+    private float transitionTimer = 0f;
+
+    private final float transitionDuration = 0.3f;
 
     public LevelSelectScreen(Game game) {
         this.game = game;
+        initialize();
     }
 
-    @Override
-    public void show() {
+    private void initialize() {
 
-        shapes = new ShapeRenderer();
+        shape = new ShapeRenderer();
         batch = new SpriteBatch();
-        font = new BitmapFont();
-        layout = new GlyphLayout();
 
-        updateLayout();
+        titleFont = new BitmapFont();
+        titleFont.getData().setScale(3f);
+
+        font = new BitmapFont();
+        font.getData().setScale(1.3f);
+
+        smallFont = new BitmapFont();
+        smallFont.getData().setScale(0.95f);
+
+        layout = new GlyphLayout();
 
         Gdx.input.setInputProcessor(new InputAdapter() {
 
             @Override
             public boolean keyDown(int keycode) {
 
-                if (keycode == Input.Keys.ESCAPE) {
-                    goBack();
+                if (transitioning) return true;
+
+                if (keycode == Input.Keys.LEFT ||
+                        keycode == Input.Keys.A) {
+
+                    selectedLevel =
+                            Math.max(0, selectedLevel - 1);
+
                     return true;
                 }
 
-                if (keycode == Input.Keys.LEFT) {
-                    selectedLevel = Math.max(0, selectedLevel - 1);
-                    return true;
-                }
+                if (keycode == Input.Keys.RIGHT ||
+                        keycode == Input.Keys.D) {
 
-                if (keycode == Input.Keys.RIGHT) {
-                    selectedLevel = Math.min(2, selectedLevel + 1);
+                    selectedLevel =
+                            Math.min(ProgressionManager.getMaxUnlockedLevel(), selectedLevel + 1);
+
                     return true;
                 }
 
                 if (keycode == Input.Keys.ENTER ||
                         keycode == Input.Keys.SPACE) {
+
                     startLevel();
+                    return true;
+                }
+
+                if (keycode == Input.Keys.ESCAPE) {
+                    goBack();
                     return true;
                 }
 
@@ -116,31 +156,25 @@ public class LevelSelectScreen extends ScreenAdapter {
                     int button
             ) {
 
+                if (transitioning) return true;
+
                 float x = screenX;
                 float y = Gdx.graphics.getHeight() - screenY;
 
-                for (int i = 0; i < 3; i++) {
+                for (int i = 0; i < levelCards.length; i++) {
 
-                    float cardX = cardStartX +
-                            i * (cardWidth + 25f);
-
-                    if (inside(
-                            x, y,
-                            cardX, cardY,
-                            cardWidth, cardHeight
-                    )) {
-
+                    if (levelCards[i].contains(x, y)) {
                         selectedLevel = i;
                         return true;
                     }
                 }
 
-                if (inside(x, y, playX, playY, 230, 52)) {
+                if (playButton.contains(x, y)) {
                     startLevel();
                     return true;
                 }
 
-                if (inside(x, y, backX, backY, 150, 45)) {
+                if (backButton.contains(x, y)) {
                     goBack();
                     return true;
                 }
@@ -150,278 +184,277 @@ public class LevelSelectScreen extends ScreenAdapter {
         });
     }
 
-    private void updateLayout() {
-
-        width = Gdx.graphics.getWidth();
-        height = Gdx.graphics.getHeight();
-
-        float totalWidth = cardWidth * 3 + 25f * 2;
-
-        cardStartX = (width - totalWidth) / 2f;
-        cardY = height / 2f - 90f;
-
-        playX = width / 2f - 115f;
-        playY = 85f;
-
-        backX = 35f;
-        backY = 35f;
-    }
-
-    private boolean inside(
-            float x,
-            float y,
-            float bx,
-            float by,
-            float bw,
-            float bh
-    ) {
-
-        return x >= bx && x <= bx + bw
-                && y >= by && y <= by + bh;
-    }
-
     @Override
     public void render(float delta) {
 
-        time += delta;
-
-        updateLayout();
-
         Gdx.gl.glClearColor(
-                0.018f,
-                0.018f,
-                0.055f,
-                1f
+                background.r,
+                background.g,
+                background.b,
+                background.a
         );
 
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
 
         drawBackground();
         drawHeader();
-        drawCards();
-        drawSelectedInfo();
+        drawLevelCards();
+        drawSelectedInformation();
         drawButtons();
+
+        if (transitioning) {
+
+            transitionTimer += Math.min(delta, 0.05f);
+
+            float alpha = MathUtils.clamp(
+                    transitionTimer / transitionDuration,
+                    0f,
+                    1f
+            );
+
+            drawTransition(alpha);
+
+            if (transitionTimer >= transitionDuration) {
+                game.setScreen(new GameplayScreen(game, selectedLevel));
+            }
+        }
     }
 
     private void drawBackground() {
 
-        shapes.begin(ShapeRenderer.ShapeType.Line);
+        float width = Gdx.graphics.getWidth();
+        float height = Gdx.graphics.getHeight();
 
-        shapes.setColor(0.12f, 0.08f, 0.25f, 0.4f);
+        shape.begin(ShapeRenderer.ShapeType.Line);
 
-        for (int x = 0; x < width; x += 55) {
-            shapes.line(x, 0, x, height);
+        shape.setColor(0.08f, 0.2f, 0.32f, 0.35f);
+
+        for (int x = 0; x < width; x += 64) {
+            shape.line(x, 0, x, height);
         }
 
-        for (int y = 0; y < height; y += 55) {
-            shapes.line(0, y, width, y);
+        for (int y = 0; y < height; y += 64) {
+            shape.line(0, y, width, y);
         }
 
-        shapes.end();
-
-        float pulse = 0.5f +
-                0.5f * (float) Math.sin(time * 2.5f);
-
-        shapes.begin(ShapeRenderer.ShapeType.Filled);
-
-        shapes.setColor(
-                0f,
-                0.85f,
-                1f,
-                0.3f + pulse * 0.5f
-        );
-
-        shapes.rect(0, height - 8, width, 2);
-
-        shapes.end();
+        shape.end();
     }
 
     private void drawHeader() {
 
+        float width = Gdx.graphics.getWidth();
+        float height = Gdx.graphics.getHeight();
+
         batch.begin();
 
-        font.getData().setScale(2.8f);
-        font.setColor(Color.CYAN);
+        titleFont.setColor(Color.WHITE);
 
-        drawCentered(
-                "SELECT YOUR LEVEL",
+        String title = "SELECT LEVEL";
+
+        layout.setText(titleFont, title);
+
+        titleFont.draw(
+                batch,
+                title,
+                (width - layout.width) / 2f,
                 height - 65
         );
 
-        font.getData().setScale(0.95f);
-        font.setColor(Color.LIGHT_GRAY);
+        smallFont.setColor(cyan);
 
-        drawCentered(
-                "CHOOSE YOUR NEXT CHALLENGE",
-                height - 100
+        String subtitle = "CHOOSE YOUR RHYTHM CHALLENGE";
+
+        layout.setText(smallFont, subtitle);
+
+        smallFont.draw(
+                batch,
+                subtitle,
+                (width - layout.width) / 2f,
+                height - 105
         );
 
         batch.end();
     }
 
-    private void drawCards() {
+    private void drawLevelCards() {
+
+        float width = Gdx.graphics.getWidth();
+        float height = Gdx.graphics.getHeight();
+
+        float cardWidth = Math.min(250f, width * 0.27f);
+        float cardHeight = 205f;
+        float gap = Math.min(28f, width * 0.025f);
+
+        float totalWidth = cardWidth * 3 + gap * 2;
+        float startX = (width - totalWidth) / 2f;
+
+        float y = height * 0.43f;
 
         for (int i = 0; i < 3; i++) {
 
-            float x = cardStartX +
-                    i * (cardWidth + 25f);
+            float x = startX + i * (cardWidth + gap);
 
-            boolean selected = i == selectedLevel;
-
-            Color accent = accents[i];
-
-            shapes.begin(ShapeRenderer.ShapeType.Filled);
-
-            // Card background
-            shapes.setColor(
-                    selected
-                            ? new Color(0.12f, 0.08f, 0.27f, 1f)
-                            : new Color(0.055f, 0.045f, 0.13f, 1f)
-            );
-
-            shapes.rect(
+            levelCards[i].set(
                     x,
-                    cardY,
+                    y,
                     cardWidth,
                     cardHeight
             );
 
-            // Card accent
-            shapes.setColor(accent);
+            boolean selected = selectedLevel == i;
 
-            shapes.rect(
+            Color accent = levelColors[i];
+
+            shape.begin(ShapeRenderer.ShapeType.Filled);
+
+            shape.setColor(
+                    selected
+                            ? new Color(0.09f, 0.09f, 0.19f, 1f)
+                            : new Color(0.045f, 0.055f, 0.12f, 1f)
+            );
+
+            shape.rect(x, y, cardWidth, cardHeight);
+
+            shape.end();
+
+            shape.begin(ShapeRenderer.ShapeType.Line);
+
+            shape.setColor(
+                    selected ? accent : muted
+            );
+
+            shape.rect(x, y, cardWidth, cardHeight);
+
+            shape.end();
+
+            shape.begin(ShapeRenderer.ShapeType.Filled);
+
+            shape.setColor(accent);
+
+            shape.rect(
                     x,
-                    cardY + cardHeight - 5,
+                    y + cardHeight - 5,
                     cardWidth,
                     5
             );
 
-            // Decorative visual block
-            shapes.setColor(
-                    accent.r,
-                    accent.g,
-                    accent.b,
-                    0.12f
+            shape.end();
+
+            batch.begin();
+
+            font.setColor(accent);
+
+            layout.setText(font, "0" + (i + 1));
+
+            font.draw(
+                    batch,
+                    "0" + (i + 1),
+                    x + 18,
+                    y + cardHeight - 35
             );
 
-            shapes.rect(
-                    x + 15,
-                    cardY + 125,
-                    cardWidth - 30,
-                    115
-            );
-
-            // Decorative geometric lines
-            shapes.setColor(accent);
-
-            shapes.rect(
-                    x + 25,
-                    cardY + 140,
-                    cardWidth - 50,
-                    2
-            );
-
-            shapes.rect(
-                    x + 25,
-                    cardY + 165,
-                    cardWidth - 90,
-                    2
-            );
-
-            shapes.end();
-
-            // Selection border
-            if (selected) {
-
-                shapes.begin(ShapeRenderer.ShapeType.Line);
-
-                shapes.setColor(accent);
-
-                shapes.rect(
-                        x - 3,
-                        cardY - 3,
-                        cardWidth + 6,
-                        cardHeight + 6
-                );
-
-                shapes.end();
-            }
-
-            drawCardText(i, x, selected);
-        }
-    }
-
-    private void drawCardText(
-            int index,
-            float x,
-            boolean selected
-    ) {
-
-        batch.begin();
-
-        Color accent = accents[index];
-
-        font.getData().setScale(1.65f);
-        font.setColor(accent);
-
-        drawCenteredAt(
-                String.format("0%d", index + 1),
-                x + cardWidth / 2f,
-                cardY + 205
-        );
-
-        font.getData().setScale(1.25f);
-        font.setColor(Color.WHITE);
-
-        drawCenteredAt(
-                levelNames[index],
-                x + cardWidth / 2f,
-                cardY + 105
-        );
-
-        font.getData().setScale(0.75f);
-        font.setColor(Color.LIGHT_GRAY);
-
-        drawCenteredAt(
-                descriptions[index],
-                x + cardWidth / 2f,
-                cardY + 78
-        );
-
-        font.getData().setScale(0.9f);
-        font.setColor(accent);
-
-        drawCenteredAt(
-                difficulties[index],
-                x + cardWidth / 2f,
-                cardY + 35
-        );
-
-        if (selected) {
-
-            font.getData().setScale(0.7f);
             font.setColor(Color.WHITE);
 
-            drawCenteredAt(
-                    "SELECTED",
-                    x + cardWidth / 2f,
-                    cardY + 15
-            );
-        }
+            layout.setText(font, levelNames[i]);
 
-        batch.end();
+            font.draw(
+                    batch,
+                    levelNames[i],
+                    x + 18,
+                    y + cardHeight - 82
+            );
+
+            font.setColor(accent);
+
+            smallFont.setColor(accent);
+
+            smallFont.draw(
+                    batch,
+                    difficulties[i],
+                    x + 18,
+                    y + 62
+            );
+
+            if (!ProgressionManager.isUnlocked(i)) {
+                smallFont.setColor(gold);
+                smallFont.draw(batch, "LOCKED", x + cardWidth - 85, y + cardHeight - 35);
+            } else {
+                smallFont.setColor(green);
+                smallFont.draw(batch, "UNLOCKED", x + cardWidth - 105, y + cardHeight - 35);
+            }
+
+            smallFont.setColor(muted);
+
+            smallFont.draw(
+                    batch,
+                    descriptions[i],
+                    x + 18,
+                    y + 32
+            );
+
+            if (selected) {
+
+                font.setColor(Color.WHITE);
+
+                font.draw(
+                        batch,
+                        "SELECTED",
+                        x + 18,
+                        y + 15
+                );
+            }
+
+            batch.end();
+        }
     }
 
-    private void drawSelectedInfo() {
+    private void drawSelectedInformation() {
+
+        float width = Gdx.graphics.getWidth();
+        float height = Gdx.graphics.getHeight();
+
+        float centerX = width / 2f;
 
         batch.begin();
 
-        font.getData().setScale(0.85f);
-        font.setColor(Color.LIGHT_GRAY);
+        smallFont.setColor(muted);
 
-        drawCentered(
-                "SELECTED: " + levelNames[selectedLevel],
-                165
+        String text = "CURRENT SELECTION";
+
+        layout.setText(smallFont, text);
+
+        smallFont.draw(
+                batch,
+                text,
+                centerX - layout.width / 2f,
+                height * 0.34f
+        );
+
+        font.setColor(levelColors[selectedLevel]);
+
+        String selectedName = levelNames[selectedLevel];
+
+        layout.setText(font, selectedName);
+
+        font.draw(
+                batch,
+                selectedName,
+                centerX - layout.width / 2f,
+                height * 0.29f
+        );
+
+        LevelData.DifficultyConfig config =
+                LevelData.getDifficulty(selectedLevel);
+        smallFont.setColor(muted);
+        String bpmInfo = config.bpm + " BPM  |  " +
+                String.format(java.util.Locale.US, "%.2f", config.goodWindow) +
+                "s GOOD WINDOW";
+        layout.setText(smallFont, bpmInfo);
+        smallFont.draw(
+                batch,
+                bpmInfo,
+                centerX - layout.width / 2f,
+                height * 0.245f
         );
 
         batch.end();
@@ -429,99 +462,147 @@ public class LevelSelectScreen extends ScreenAdapter {
 
     private void drawButtons() {
 
+        float width = Gdx.graphics.getWidth();
+        float height = Gdx.graphics.getHeight();
+
+        float playWidth = 230f;
+        float playHeight = 48f;
+
+        playButton.set(
+                (width - playWidth) / 2f,
+                height * 0.13f,
+                playWidth,
+                playHeight
+        );
+
+        backButton.set(
+                30,
+                30,
+                110,
+                42
+        );
+
         drawButton(
+                playButton,
                 "PLAY LEVEL",
-                playX,
-                playY,
-                230,
-                52,
-                accents[selectedLevel]
+                cyan,
+                true
         );
 
         drawButton(
+                backButton,
                 "BACK",
-                backX,
-                backY,
-                150,
-                45,
-                Color.MAGENTA
+                purple,
+                false
         );
-    }
-
-    private void drawButton(
-            String text,
-            float x,
-            float y,
-            float w,
-            float h,
-            Color accent
-    ) {
-
-        shapes.begin(ShapeRenderer.ShapeType.Filled);
-
-        shapes.setColor(0.09f, 0.055f, 0.22f, 1f);
-
-        shapes.rect(x, y, w, h);
-
-        shapes.setColor(accent);
-
-        shapes.rect(x, y + h - 3, w, 3);
-
-        shapes.end();
 
         batch.begin();
 
-        font.getData().setScale(1.15f);
-        font.setColor(Color.WHITE);
+        smallFont.setColor(muted);
 
-        layout.setText(font, text);
+        String instruction = "ARROW KEYS TO SELECT     ENTER TO PLAY";
 
-        font.draw(
+        layout.setText(smallFont, instruction);
+
+        smallFont.draw(
                 batch,
-                text,
-                x + (w - layout.width) / 2f,
-                y + (h + layout.height) / 2f
+                instruction,
+                (width - layout.width) / 2f,
+                22
         );
 
         batch.end();
     }
 
-    private void drawCentered(String text, float y) {
-
-        layout.setText(font, text);
-
-        font.draw(
-                batch,
-                text,
-                (width - layout.width) / 2f,
-                y
-        );
-    }
-
-    private void drawCenteredAt(
-            String text,
-            float centerX,
-            float y
+    private void drawButton(
+            Rectangle rectangle,
+            String label,
+            Color accent,
+            boolean filled
     ) {
 
-        layout.setText(font, text);
+        shape.begin(ShapeRenderer.ShapeType.Filled);
+
+        shape.setColor(
+                filled
+                        ? new Color(0.07f, 0.09f, 0.18f, 1f)
+                        : new Color(0.045f, 0.055f, 0.12f, 1f)
+        );
+
+        shape.rect(
+                rectangle.x,
+                rectangle.y,
+                rectangle.width,
+                rectangle.height
+        );
+
+        shape.end();
+
+        shape.begin(ShapeRenderer.ShapeType.Line);
+
+        shape.setColor(accent);
+
+        shape.rect(
+                rectangle.x,
+                rectangle.y,
+                rectangle.width,
+                rectangle.height
+        );
+
+        shape.end();
+
+        batch.begin();
+
+        font.setColor(Color.WHITE);
+
+        layout.setText(font, label);
 
         font.draw(
                 batch,
-                text,
-                centerX - layout.width / 2f,
-                y
+                label,
+                rectangle.x + (rectangle.width - layout.width) / 2f,
+                rectangle.y + (rectangle.height + layout.height) / 2f
         );
+
+        batch.end();
+    }
+
+    private void drawTransition(float alpha) {
+
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+
+        Gdx.gl.glBlendFunc(
+                GL20.GL_SRC_ALPHA,
+                GL20.GL_ONE_MINUS_SRC_ALPHA
+        );
+
+        shape.begin(ShapeRenderer.ShapeType.Filled);
+
+        shape.setColor(0f, 0f, 0f, alpha);
+
+        shape.rect(
+                0,
+                0,
+                Gdx.graphics.getWidth(),
+                Gdx.graphics.getHeight()
+        );
+
+        shape.end();
+
+        Gdx.gl.glDisable(GL20.GL_BLEND);
     }
 
     private void startLevel() {
 
-        // Current gameplay prototype uses one shared level.
-        // Individual level loading will be integrated later.
-        game.setScreen(new GameplayScreen(game));
+        if (transitioning || !ProgressionManager.isUnlocked(selectedLevel)) return;
+
+        transitioning = true;
+        transitionTimer = 0f;
     }
 
     private void goBack() {
+
+        if (transitioning) return;
 
         game.setScreen(new MainMenuScreen(game));
     }
@@ -542,8 +623,11 @@ public class LevelSelectScreen extends ScreenAdapter {
 
         disposed = true;
 
-        if (shapes != null) shapes.dispose();
+        if (shape != null) shape.dispose();
         if (batch != null) batch.dispose();
+
+        if (titleFont != null) titleFont.dispose();
         if (font != null) font.dispose();
+        if (smallFont != null) smallFont.dispose();
     }
 }

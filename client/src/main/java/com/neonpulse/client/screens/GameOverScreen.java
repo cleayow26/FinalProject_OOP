@@ -1,4 +1,3 @@
-
 package com.neonpulse.client.screens;
 
 import com.badlogic.gdx.Game;
@@ -12,32 +11,52 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Rectangle;
+import com.neonpulse.client.progression.ProgressionManager;
 
 public class GameOverScreen extends ScreenAdapter {
 
     private final Game game;
+
     private final int finalScore;
+    private final int bestCombo;
+
+    private final int perfectCount;
+    private final int greatCount;
+    private final int goodCount;
+    private final int missCount;
+
+    private final float accuracy;
+    private final String grade;
+    private final int completedLevelIndex;
 
     private ShapeRenderer shapes;
     private SpriteBatch batch;
+
+    private BitmapFont titleFont;
+    private BitmapFont scoreFont;
     private BitmapFont font;
+    private BitmapFont smallFont;
+
     private GlyphLayout layout;
 
-    private float time = 0f;
+    private final Rectangle retryButton = new Rectangle();
+    private final Rectangle menuButton = new Rectangle();
 
     private float screenWidth;
     private float screenHeight;
 
-    private final float buttonWidth = 260f;
-    private final float buttonHeight = 55f;
+    private float time = 0f;
 
-    private float retryX;
-    private float retryY;
-
-    private float menuX;
-    private float menuY;
-
+    private boolean transitioning = false;
     private boolean disposed = false;
+
+    private float transitionTimer = 0f;
+
+    private final float transitionDuration = 0.3f;
+
+    private Runnable transitionAction;
 
     private final Color background =
             new Color(0.025f, 0.02f, 0.07f, 1f);
@@ -51,25 +70,80 @@ public class GameOverScreen extends ScreenAdapter {
     private final Color purple =
             new Color(0.65f, 0.15f, 1f, 1f);
 
-    public GameOverScreen(Game game, int finalScore) {
+    private final Color muted =
+            new Color(0.55f, 0.62f, 0.75f, 1f);
+
+    public GameOverScreen(
+            Game game,
+            int finalScore,
+            int bestCombo,
+            int perfectCount,
+            int greatCount,
+            int goodCount,
+            int missCount,
+            float accuracy,
+            String grade,
+            int completedLevelIndex
+    ) {
+
         this.game = game;
+
         this.finalScore = Math.max(0, finalScore);
+        this.bestCombo = Math.max(0, bestCombo);
+
+        this.perfectCount = Math.max(0, perfectCount);
+        this.greatCount = Math.max(0, greatCount);
+        this.goodCount = Math.max(0, goodCount);
+        this.missCount = Math.max(0, missCount);
+
+        this.accuracy = MathUtils.clamp(accuracy, 0f, 100f);
+        this.grade = grade == null ? "D" : grade;
+        this.completedLevelIndex = Math.max(0, Math.min(2, completedLevelIndex));
+    }
+
+    // Backward-compatible constructor for older calls.
+    public GameOverScreen(Game game, int finalScore, int bestCombo,
+                          int perfectCount, int greatCount, int goodCount,
+                          int missCount, float accuracy, String grade) {
+        this(game, finalScore, bestCombo, perfectCount, greatCount,
+                goodCount, missCount, accuracy, grade, 0);
+    }
+
+    public GameOverScreen(Game game, int finalScore) {
+        this(game, finalScore, 0, 0, 0, 0, 0, 0f, "D", 0);
     }
 
     @Override
     public void show() {
 
+        // Reaching the result screen means this level was completed.
+        ProgressionManager.unlockNextLevel(completedLevelIndex);
+
         shapes = new ShapeRenderer();
         batch = new SpriteBatch();
+
+        titleFont = new BitmapFont();
+        titleFont.getData().setScale(2.5f);
+
+        scoreFont = new BitmapFont();
+        scoreFont.getData().setScale(2.5f);
+
         font = new BitmapFont();
+        font.getData().setScale(1.05f);
+
+        smallFont = new BitmapFont();
+        smallFont.getData().setScale(0.85f);
+
         layout = new GlyphLayout();
 
-        updateButtonPositions();
+        updateLayout();
 
         Gdx.input.setInputProcessor(new InputAdapter() {
 
             @Override
             public boolean keyDown(int keycode) {
+
+                if (transitioning) return true;
 
                 if (keycode == Input.Keys.R) {
                     retryGame();
@@ -78,7 +152,6 @@ public class GameOverScreen extends ScreenAdapter {
 
                 if (keycode == Input.Keys.M ||
                         keycode == Input.Keys.ESCAPE) {
-
                     returnToMenu();
                     return true;
                 }
@@ -94,25 +167,17 @@ public class GameOverScreen extends ScreenAdapter {
                     int button
             ) {
 
+                if (transitioning) return true;
+
                 float x = screenX;
                 float y = Gdx.graphics.getHeight() - screenY;
 
-                if (insideButton(
-                        x, y,
-                        retryX, retryY,
-                        buttonWidth, buttonHeight
-                )) {
-
+                if (retryButton.contains(x, y)) {
                     retryGame();
                     return true;
                 }
 
-                if (insideButton(
-                        x, y,
-                        menuX, menuY,
-                        buttonWidth, buttonHeight
-                )) {
-
+                if (menuButton.contains(x, y)) {
                     returnToMenu();
                     return true;
                 }
@@ -122,39 +187,35 @@ public class GameOverScreen extends ScreenAdapter {
         });
     }
 
-    private void updateButtonPositions() {
+    private void updateLayout() {
 
         screenWidth = Gdx.graphics.getWidth();
         screenHeight = Gdx.graphics.getHeight();
 
-        retryX = screenWidth / 2f - buttonWidth / 2f;
-        retryY = screenHeight / 2f - 65f;
+        float buttonWidth = 220f;
+        float buttonHeight = 42f;
 
-        menuX = screenWidth / 2f - buttonWidth / 2f;
-        menuY = screenHeight / 2f - 135f;
-    }
+        retryButton.set(
+                screenWidth / 2f - buttonWidth / 2f,
+                65f,
+                buttonWidth,
+                buttonHeight
+        );
 
-    private boolean insideButton(
-            float x,
-            float y,
-            float bx,
-            float by,
-            float width,
-            float height
-    ) {
-
-        return x >= bx &&
-                x <= bx + width &&
-                y >= by &&
-                y <= by + height;
+        menuButton.set(
+                screenWidth / 2f - buttonWidth / 2f,
+                15f,
+                buttonWidth,
+                buttonHeight
+        );
     }
 
     @Override
     public void render(float delta) {
 
-        time += delta;
+        time += Math.min(delta, 0.05f);
 
-        updateButtonPositions();
+        updateLayout();
 
         Gdx.gl.glClearColor(
                 background.r,
@@ -169,67 +230,71 @@ public class GameOverScreen extends ScreenAdapter {
         drawPanel();
         drawContent();
         drawButtons();
+
+        if (transitioning) {
+
+            transitionTimer += Math.min(delta, 0.05f);
+
+            float alpha = MathUtils.clamp(
+                    transitionTimer / transitionDuration,
+                    0f,
+                    1f
+            );
+
+            drawTransition(alpha);
+
+            if (transitionTimer >= transitionDuration) {
+
+                Runnable action = transitionAction;
+                transitionAction = null;
+
+                if (action != null) {
+                    action.run();
+                }
+            }
+        }
     }
 
     private void drawBackground() {
 
         shapes.begin(ShapeRenderer.ShapeType.Line);
 
-        // Neon background grid
-        shapes.setColor(
-                0.15f,
-                0.08f,
-                0.28f,
-                0.5f
-        );
+        shapes.setColor(0.15f, 0.08f, 0.28f, 0.4f);
 
-        for (int x = 0; x < screenWidth; x += 60) {
+        for (int x = 0; x < screenWidth; x += 64) {
             shapes.line(x, 0, x, screenHeight);
         }
 
-        for (int y = 0; y < screenHeight; y += 60) {
+        for (int y = 0; y < screenHeight; y += 64) {
             shapes.line(0, y, screenWidth, y);
         }
 
-        // Animated neon line
         float pulse = 0.5f +
-                0.5f * (float) Math.sin(time * 3f);
+                0.5f * (float) Math.sin(time * 2.5f);
 
         shapes.setColor(
                 magenta.r,
                 magenta.g,
                 magenta.b,
-                0.3f + pulse * 0.7f
+                0.3f + pulse * 0.4f
         );
 
-        shapes.rectLine(
-                0,
-                90,
-                screenWidth,
-                90,
-                3
-        );
+        shapes.rectLine(0, 65, screenWidth, 65, 2);
 
         shapes.end();
     }
 
     private void drawPanel() {
 
-        float panelWidth = 460f;
-        float panelHeight = 410f;
+        float panelWidth = Math.min(540f, screenWidth - 30f);
+        float panelHeight = Math.min(490f, screenHeight - 110f);
 
-        float panelX = screenWidth / 2f - panelWidth / 2f;
-        float panelY = screenHeight / 2f - panelHeight / 2f;
+        float panelX = (screenWidth - panelWidth) / 2f;
+        float panelY = (screenHeight - panelHeight) / 2f + 25f;
 
         shapes.begin(ShapeRenderer.ShapeType.Filled);
 
-        // Main panel
-        shapes.setColor(
-                0.08f,
-                0.045f,
-                0.16f,
-                1f
-        );
+        shapes.setColor(0.07f, 0.045f, 0.15f, 1f);
 
         shapes.rect(
                 panelX,
@@ -238,7 +303,6 @@ public class GameOverScreen extends ScreenAdapter {
                 panelHeight
         );
 
-        // Top neon border
         shapes.setColor(magenta);
 
         shapes.rect(
@@ -248,14 +312,20 @@ public class GameOverScreen extends ScreenAdapter {
                 4
         );
 
-        // Bottom neon border
         shapes.setColor(cyan);
+        shapes.rect(panelX, panelY, panelWidth, 3);
+
+        shapes.end();
+
+        shapes.begin(ShapeRenderer.ShapeType.Line);
+
+        shapes.setColor(purple);
 
         shapes.rect(
                 panelX,
                 panelY,
                 panelWidth,
-                3
+                panelHeight
         );
 
         shapes.end();
@@ -263,150 +333,261 @@ public class GameOverScreen extends ScreenAdapter {
 
     private void drawContent() {
 
+        float centerX = screenWidth / 2f;
+        float centerY = screenHeight / 2f;
+
         batch.begin();
 
-        // GAME OVER title
-        font.getData().setScale(3.5f);
-        font.setColor(magenta);
+        titleFont.setColor(magenta);
 
-        drawCenteredText(
-                "GAME OVER",
-                screenHeight / 2f + 125f
+        drawCentered(
+                titleFont,
+                "RESULT SUMMARY",
+                centerX,
+                centerY + 190f
         );
 
-        // Subtitle
-        font.getData().setScale(1.1f);
-        font.setColor(Color.LIGHT_GRAY);
+        smallFont.setColor(muted);
 
-        drawCenteredText(
-                "DON'T GIVE UP!",
-                screenHeight / 2f + 75f
+        drawCentered(
+                smallFont,
+                "YOUR FINAL SCORE",
+                centerX,
+                centerY + 150f
         );
 
-        // Score label
-        font.getData().setScale(1.2f);
+        scoreFont.setColor(Color.WHITE);
+
+        drawCentered(
+                scoreFont,
+                String.format("%06d", finalScore),
+                centerX,
+                centerY + 112f
+        );
+
         font.setColor(cyan);
 
-        drawCenteredText(
-                "FINAL SCORE",
-                screenHeight / 2f + 25f
+        drawCentered(
+                font,
+                "BEST COMBO: " + bestCombo + "x",
+                centerX,
+                centerY + 72f
         );
 
-        // Final score
-        font.getData().setScale(2.5f);
-        font.setColor(Color.WHITE);
-
-        drawCenteredText(
-                String.valueOf(finalScore),
-                screenHeight / 2f - 15f
+        drawCentered(
+                font,
+                String.format("ACCURACY: %.2f%%", accuracy),
+                centerX,
+                centerY + 38f
         );
 
-        // Keyboard instructions
-        font.getData().setScale(0.85f);
-        font.setColor(Color.LIGHT_GRAY);
+        // Grade is highlighted separately to make the result easy to read.
+        Color gradeColor = getGradeColor();
+        titleFont.setColor(gradeColor);
 
-        drawCenteredText(
-                "R : RETRY     M : MAIN MENU",
-                35f
+        drawCentered(
+                titleFont,
+                "GRADE " + grade,
+                centerX,
+                centerY - 5f
+        );
+
+        float leftX = centerX - 125f;
+        float rightX = centerX + 20f;
+
+        font.setColor(new Color(1f, 0.78f, 0.2f, 1f));
+        font.draw(
+                batch,
+                "PERFECT: " + perfectCount,
+                leftX,
+                centerY - 48f
+        );
+
+        font.setColor(new Color(0.2f, 1f, 0.65f, 1f));
+        font.draw(
+                batch,
+                "GREAT: " + greatCount,
+                rightX,
+                centerY - 48f
+        );
+
+        font.setColor(cyan);
+        font.draw(
+                batch,
+                "GOOD: " + goodCount,
+                leftX,
+                centerY - 82f
+        );
+
+        font.setColor(magenta);
+        font.draw(
+                batch,
+                "MISS: " + missCount,
+                rightX,
+                centerY - 82f
+        );
+
+        smallFont.setColor(muted);
+
+        drawCentered(
+                smallFont,
+                "KEEP PRACTICING AND BEAT YOUR RECORD!",
+                centerX,
+                centerY - 125f
+        );
+
+        drawCentered(
+                smallFont,
+                "R : RETRY          M : MAIN MENU",
+                centerX,
+                3f
         );
 
         batch.end();
     }
 
-    private void drawButtons() {
+    private Color getGradeColor() {
 
-        drawButton(
-                "RETRY",
-                retryX,
-                retryY,
-                buttonWidth,
-                buttonHeight,
-                cyan
-        );
+        switch (grade.toUpperCase()) {
+            case "S":
+                return new Color(1f, 0.82f, 0.2f, 1f);
+            case "A":
+                return new Color(0.2f, 1f, 0.65f, 1f);
+            case "B":
+                return cyan;
+            case "C":
+                return purple;
+            default:
+                return magenta;
+        }
+    }
 
-        drawButton(
-                "MAIN MENU",
-                menuX,
-                menuY,
-                buttonWidth,
-                buttonHeight,
-                purple
+    private void drawCentered(
+            BitmapFont targetFont,
+            String text,
+            float centerX,
+            float centerY
+    ) {
+
+        layout.setText(targetFont, text);
+
+        targetFont.draw(
+                batch,
+                text,
+                centerX - layout.width / 2f,
+                centerY + layout.height / 2f
         );
     }
 
+    private void drawButtons() {
+
+        drawButton(retryButton, "RETRY", cyan);
+        drawButton(menuButton, "MAIN MENU", purple);
+    }
+
     private void drawButton(
-            String text,
-            float x,
-            float y,
-            float width,
-            float height,
+            Rectangle button,
+            String label,
             Color accent
     ) {
 
         shapes.begin(ShapeRenderer.ShapeType.Filled);
 
-        // Button background
-        shapes.setColor(
-                0.18f,
-                0.07f,
-                0.30f,
-                1f
+        shapes.setColor(0.12f, 0.07f, 0.23f, 1f);
+
+        shapes.rect(
+                button.x,
+                button.y,
+                button.width,
+                button.height
         );
 
-        shapes.rect(x, y, width, height);
-
-        // Neon top border
         shapes.setColor(accent);
 
         shapes.rect(
-                x,
-                y + height - 3,
-                width,
+                button.x,
+                button.y + button.height - 3,
+                button.width,
                 3
+        );
+
+        shapes.end();
+
+        shapes.begin(ShapeRenderer.ShapeType.Line);
+
+        shapes.setColor(accent);
+
+        shapes.rect(
+                button.x,
+                button.y,
+                button.width,
+                button.height
         );
 
         shapes.end();
 
         batch.begin();
 
-        font.getData().setScale(1.3f);
         font.setColor(Color.WHITE);
 
-        layout.setText(font, text);
+        layout.setText(font, label);
 
         font.draw(
                 batch,
-                text,
-                x + (width - layout.width) / 2f,
-                y + (height + layout.height) / 2f
+                label,
+                button.x + (button.width - layout.width) / 2f,
+                button.y + (button.height + layout.height) / 2f
         );
 
         batch.end();
     }
 
-    private void drawCenteredText(
-            String text,
-            float y
-    ) {
+    private void drawTransition(float alpha) {
 
-        layout.setText(font, text);
+        Gdx.gl.glEnable(GL20.GL_BLEND);
 
-        font.draw(
-                batch,
-                text,
-                (screenWidth - layout.width) / 2f,
-                y
+        Gdx.gl.glBlendFunc(
+                GL20.GL_SRC_ALPHA,
+                GL20.GL_ONE_MINUS_SRC_ALPHA
         );
+
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+
+        shapes.setColor(0f, 0f, 0f, alpha);
+
+        shapes.rect(
+                0,
+                0,
+                screenWidth,
+                screenHeight
+        );
+
+        shapes.end();
+
+        Gdx.gl.glDisable(GL20.GL_BLEND);
+    }
+
+    private void startTransition(Runnable action) {
+
+        if (transitioning) return;
+
+        transitioning = true;
+        transitionTimer = 0f;
+        transitionAction = action;
     }
 
     private void retryGame() {
 
-        game.setScreen(new GameplayScreen(game));
+        startTransition(
+                () -> game.setScreen(new GameplayScreen(game))
+        );
     }
 
     private void returnToMenu() {
 
-        game.setScreen(new MainMenuScreen(game));
+        startTransition(
+                () -> game.setScreen(new MainMenuScreen(game))
+        );
     }
 
     @Override
@@ -421,14 +602,16 @@ public class GameOverScreen extends ScreenAdapter {
 
     private void disposeResources() {
 
-        if (disposed) {
-            return;
-        }
+        if (disposed) return;
 
         disposed = true;
 
         if (shapes != null) shapes.dispose();
         if (batch != null) batch.dispose();
+
+        if (titleFont != null) titleFont.dispose();
+        if (scoreFont != null) scoreFont.dispose();
         if (font != null) font.dispose();
+        if (smallFont != null) smallFont.dispose();
     }
 }
