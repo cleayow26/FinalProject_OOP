@@ -1,5 +1,7 @@
-
 package com.neonpulse.client.level;
+
+import com.badlogic.gdx.math.Rectangle;
+import com.neonpulse.game.Obstacle;
 
 public class LevelData {
 
@@ -51,17 +53,30 @@ public class LevelData {
         return surface;
     }
 
-    public static boolean touchesSpike(float x, float y, float width, float height) {
-        for (float[] s : SPIKES) {
-            float left = s[0] + SPIKE_INSET_X;
-            float right = s[0] + s[2] - SPIKE_INSET_X;
-            float top = s[1] + s[3] - SPIKE_INSET_TOP;
-            if (x < right && x + width > left && y < top && y + height > s[1]) {
+    public static boolean touchesSpike(
+            float x, float y, float width, float height) {
+
+        Rectangle playerHitbox =
+                new Rectangle(x, y, width, height);
+
+        for (float[] spikeData : SPIKES) {
+
+            Obstacle spike = new Obstacle(
+                    Obstacle.Type.SPIKE,
+                    spikeData[0] + SPIKE_INSET_X,
+                    spikeData[1],
+                    spikeData[2] - 2 * SPIKE_INSET_X,
+                    spikeData[3] - SPIKE_INSET_TOP
+            );
+
+            if (spike.collidesWith(playerHitbox)) {
                 return true;
             }
         }
+
         return false;
     }
+
 
 
     private LevelData() {

@@ -41,3 +41,9 @@ application {
 tasks.named('test') {
     useJUnitPlatform()
 }
+
+tasks.named('run', JavaExec) {
+    if (System.getProperty('os.name').toLowerCase().contains('mac')) {
+        jvmArgs '-XstartOnFirstThread'
+    }
+}
