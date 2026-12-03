@@ -3,6 +3,7 @@ package com.neonpulse.client.systems;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.audio.Music;
 import com.badlogic.gdx.audio.Sound;
+import com.badlogic.gdx.files.FileHandle;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -16,6 +17,7 @@ public class AudioManager {
     private final Map<String, Sound> soundMap;
     private final Map<String, Music> musicMap;
     private Music currentMusic;
+    private String currentMusicKey;
 
     private AudioManager() {
         soundMap = new HashMap<>();
@@ -30,25 +32,31 @@ public class AudioManager {
     }
 
     public void registerSound(String key, String filename) {
-        if (soundMap.containsKey(key)) {
+        if (soundMap.containsKey(key) || filename == null || filename.isBlank()) {
             return;
         }
-        if (Gdx.audio != null && Gdx.files != null && Gdx.files.internal(filename).exists()) {
-            soundMap.put(key, Gdx.audio.newSound(Gdx.files.internal(filename)));
-        } else {
-            System.out.println("No SFX: " + filename);
+        if (Gdx.audio != null && Gdx.files != null) {
+            FileHandle file = Gdx.files.internal(filename);
+            if (file.exists() && !file.isDirectory()) {
+                soundMap.put(key, Gdx.audio.newSound(file));
+                return;
+            }
         }
+        System.out.println("No SFX: " + filename);
     }
 
     public void registerMusic(String key, String filename) {
-        if (musicMap.containsKey(key)) {
+        if (musicMap.containsKey(key) || filename == null || filename.isBlank()) {
             return;
         }
-        if (Gdx.audio != null && Gdx.files != null && Gdx.files.internal(filename).exists()) {
-            musicMap.put(key, Gdx.audio.newMusic(Gdx.files.internal(filename)));
-        } else {
-            System.out.println("No BGM: " + filename);
+        if (Gdx.audio != null && Gdx.files != null) {
+            FileHandle file = Gdx.files.internal(filename);
+            if (file.exists() && !file.isDirectory()) {
+                musicMap.put(key, Gdx.audio.newMusic(file));
+                return;
+            }
         }
+        System.out.println("No BGM: " + filename);
     }
 
     public Sound getSound(String key) {
@@ -59,6 +67,10 @@ public class AudioManager {
         return musicMap.get(key);
     }
 
+    public boolean hasMusic(String key) {
+        return musicMap.containsKey(key);
+    }
+
     public void playSound(String key) {
         Sound sound = getSound(key);
         if (sound != null) {
@@ -67,6 +79,10 @@ public class AudioManager {
     }
 
     public void playMusic(String key) {
+        playMusic(key, 0f);
+    }
+
+    public void playMusic(String key, float startTimeSeconds) {
         Music next = getMusic(key);
         stopMusic();
         if (next == null) {
@@ -74,19 +90,23 @@ public class AudioManager {
             return;
         }
         currentMusic = next;
+        currentMusicKey = key;
         next.setLooping(false);
         next.setVolume(MUSIC_VOLUME);
         next.play();
+        if (startTimeSeconds > 0f) {
+            next.setPosition(startTimeSeconds);
+        }
     }
 
     public void pauseMusic() {
-        if (currentMusic != null) {
+        if (currentMusic != null && currentMusic.isPlaying()) {
             currentMusic.pause();
         }
     }
 
     public void resumeMusic() {
-        if (currentMusic != null) {
+        if (currentMusic != null && !currentMusic.isPlaying()) {
             currentMusic.play();
         }
     }
@@ -95,18 +115,32 @@ public class AudioManager {
         if (currentMusic != null) {
             currentMusic.stop();
             currentMusic = null;
+            currentMusicKey = null;
         }
+    }
+
+    public boolean isMusicPlaying() {
+        return currentMusic != null && currentMusic.isPlaying();
+    }
+
+    public float getMusicPosition() {
+        return currentMusic != null ? currentMusic.getPosition() : -1f;
+    }
+
+    public String getCurrentMusicKey() {
+        return currentMusicKey;
     }
 
     public void init() {
         registerMusic("bgm_stage1", "Music/stage1.ogg");
-        registerMusic("bgm_stage2", "Music/stage2rev.ogg");
+        registerMusic("bgm_stage2", "Music/stage2.ogg");
 
-        // DIRECTORY
+        // Placeholder
         registerSound("sfx_die", "");
     }
 
     public void dispose() {
+        stopMusic();
         for (Sound sound : soundMap.values()) {
             sound.dispose();
         }
@@ -115,6 +149,5 @@ public class AudioManager {
         }
         soundMap.clear();
         musicMap.clear();
-        currentMusic = null;
     }
 }

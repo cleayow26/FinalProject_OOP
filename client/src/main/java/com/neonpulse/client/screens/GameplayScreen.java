@@ -1,4 +1,3 @@
-
 package com.neonpulse.client.screens;
 
 import com.badlogic.gdx.Game;
@@ -8,20 +7,27 @@ import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
-import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
-import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
-import com.neonpulse.client.objects.player.Player;
-import com.badlogic.gdx.math.Rectangle;
-import com.neonpulse.game.CollisionDetector;
-
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.neonpulse.client.level.LevelData;
 import com.neonpulse.client.level.LevelRenderer;
+import com.neonpulse.client.objects.player.Player;
+import com.neonpulse.client.rhythm.BeatJudgementEngine;
+import com.neonpulse.client.rhythm.JudgementResult;
+import com.neonpulse.client.rhythm.JudgementStrategy;
+import com.neonpulse.client.rhythm.StandardJudgementStrategy;
+import com.neonpulse.client.rhythm.StrictJudgementStrategy;
+import com.neonpulse.client.systems.SongClock;
+import com.neonpulse.client.systems.SongConfig;
+import com.neonpulse.game.CollisionDetector;
+import com.neonpulse.game.ScoreManager;
 
 public class GameplayScreen extends ScreenAdapter {
 
     private final Game game;
+    private final LevelData levelData;
 
     private ShapeRenderer shapes;
     private SpriteBatch batch;
@@ -29,22 +35,27 @@ public class GameplayScreen extends ScreenAdapter {
     private GlyphLayout layout;
 
     private LevelRenderer levelRenderer;
+    private SongClock songClock;
+    private ScoreManager scoreManager;
+    private BeatJudgementEngine judgementEngine;
     private Player player;
-    private boolean gameOver = false;
 
-    private float elapsedTime = 0f;
+    private boolean gameOver = false;
     private float cameraX = 0f;
 
     private boolean paused = false;
     private boolean completed = false;
 
-    private final float playerX = 150f;
-
     private float screenWidth;
     private float screenHeight;
 
     public GameplayScreen(Game game) {
+        this(game, LevelData.createStageLevel(SongConfig.stage1()));
+    }
+
+    public GameplayScreen(Game game, LevelData levelData) {
         this.game = game;
+        this.levelData = levelData;
     }
 
     @Override
@@ -56,7 +67,16 @@ public class GameplayScreen extends ScreenAdapter {
         layout = new GlyphLayout();
 
         levelRenderer = new LevelRenderer(shapes);
-        player = new Player();
+        songClock = new SongClock(levelData.getConfig());
+        scoreManager = new ScoreManager();
+        judgementEngine = new BeatJudgementEngine(
+                levelData,
+                scoreManager,
+                new StandardJudgementStrategy()
+        );
+        player = new Player(levelData);
+
+        songClock.start();
 
         Gdx.input.setInputProcessor(new InputAdapter() {
 
@@ -65,12 +85,20 @@ public class GameplayScreen extends ScreenAdapter {
 
                 if (keycode == Input.Keys.SPACE
                         && !paused && !completed && !gameOver) {
+                    if (player.canAcceptJumpInput()) {
+                        judgementEngine.evaluateInput(songClock.getEffectiveSongTime());
+                    }
                     player.jump();
                     return true;
                 }
 
-                if (keycode == Input.Keys.ESCAPE && !completed) {
+                if (keycode == Input.Keys.ESCAPE && !completed && !gameOver) {
                     paused = !paused;
+                    if (paused) {
+                        songClock.pause();
+                    } else {
+                        songClock.resume();
+                    }
                     return true;
                 }
 
@@ -79,8 +107,26 @@ public class GameplayScreen extends ScreenAdapter {
                     return true;
                 }
 
-                if (keycode == Input.Keys.M && (paused || completed)) {
+                if (keycode == Input.Keys.M && (paused || completed || gameOver)) {
                     returnToMenu();
+                    return true;
+                }
+
+                if (keycode == Input.Keys.LEFT_BRACKET) {
+                    songClock.adjustCalibrationMs(-10f);
+                    return true;
+                }
+                if (keycode == Input.Keys.RIGHT_BRACKET) {
+                    songClock.adjustCalibrationMs(10f);
+                    return true;
+                }
+
+                if (keycode == Input.Keys.NUM_1) {
+                    judgementEngine.setStrategy(new StandardJudgementStrategy());
+                    return true;
+                }
+                if (keycode == Input.Keys.NUM_2) {
+                    judgementEngine.setStrategy(new StrictJudgementStrategy());
                     return true;
                 }
 
@@ -101,7 +147,6 @@ public class GameplayScreen extends ScreenAdapter {
                 float width = Gdx.graphics.getWidth();
                 float height = Gdx.graphics.getHeight();
 
-                // Level Complete buttons
                 if (completed) {
 
                     if (insideButton(
@@ -127,7 +172,6 @@ public class GameplayScreen extends ScreenAdapter {
                     return true;
                 }
 
-                // Pause menu buttons
                 if (paused) {
 
                     if (insideButton(
@@ -137,6 +181,7 @@ public class GameplayScreen extends ScreenAdapter {
                             260, 50)) {
 
                         paused = false;
+                        songClock.resume();
                         return true;
                     }
 
@@ -163,14 +208,15 @@ public class GameplayScreen extends ScreenAdapter {
                     return true;
                 }
 
-                // Pause button
-                if (insideButton(
+
+                if (!gameOver && insideButton(
                         x, y,
                         width - 85,
                         height - 65,
                         55, 45)) {
 
                     paused = true;
+                    songClock.pause();
                     return true;
                 }
 
@@ -195,46 +241,36 @@ public class GameplayScreen extends ScreenAdapter {
     }
 
     @Override
-    public void render(float delta) {
+    public void render(float rawDelta) {
 
+        float delta = Math.min(rawDelta, 0.05f);
         screenWidth = Gdx.graphics.getWidth();
         screenHeight = Gdx.graphics.getHeight();
 
         if (!paused && !completed && !gameOver) {
-            elapsedTime += delta;
+            songClock.update(delta);
+            float currentBeat = songClock.getCurrentBeat();
 
-            float maxCameraX =
-                    Math.max(0f, LevelData.LEVEL_LENGTH - screenWidth);
+            cameraX = currentBeat * levelData.getConfig().getPixelsPerBeat();
 
-            cameraX = Math.min(elapsedTime * 150f, maxCameraX);
-
-
-            // Update player position and collision
-            player.setX(cameraX + playerX);
+            player.setX(cameraX + LevelData.PLAYER_X);
             player.update(delta);
 
-            Rectangle playerHitbox = new Rectangle(
-                    player.getX(),
-                    player.getY(),
-                    player.getWidth(),
-                    player.getHeight()
-            );
+            judgementEngine.update(songClock.getEffectiveSongTime(), delta);
 
-            // Check falling out of the level
-            if (CollisionDetector.isFallingOut(
-                    playerHitbox, 0f)) {
+            if (CollisionDetector.isFallingOut(player.getHitbox(), 0f)) {
                 gameOver = true;
+                songClock.pause();
             }
 
-            // Check if player hits a hazard
             if (player.isDead()) {
                 gameOver = true;
-            } else if (!gameOver && cameraX >= maxCameraX) {
+                songClock.pause();
+            } else if (!gameOver && songClock.isFinished()) {
                 completed = true;
+                songClock.stop();
             }
-
         }
-
 
         Gdx.gl.glClearColor(
                 0.025f,
@@ -245,13 +281,20 @@ public class GameplayScreen extends ScreenAdapter {
 
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
 
-        drawBackground();
+        float currentBeat = songClock.getCurrentBeat();
+        float beatPulse = songClock.getBeatPulse();
 
-        levelRenderer.render(cameraX, screenWidth);
+        drawBackground(beatPulse);
+
+        levelRenderer.render(levelData, cameraX, currentBeat, beatPulse, screenWidth, screenHeight);
 
         drawPlayer();
 
-        drawHUD();
+        drawRhythmPulseBar(songClock.getBeatProgress(), beatPulse);
+
+        drawJudgementPopup();
+
+        drawHUD(currentBeat);
 
         if (gameOver) {
             drawOverlay();
@@ -272,22 +315,18 @@ public class GameplayScreen extends ScreenAdapter {
         }
     }
 
-    private void drawBackground() {
+    private void drawBackground(float beatPulse) {
 
         shapes.begin(ShapeRenderer.ShapeType.Line);
 
         shapes.setColor(
-                0.13f,
+                0.13f + beatPulse * 0.05f,
                 0.09f,
-                0.25f,
+                0.25f + beatPulse * 0.07f,
                 0.4f
         );
 
-        for (int x = 0; x < screenWidth; x += 60) {
-            shapes.line(x, 0, x, screenHeight);
-        }
-
-        for (int y = 0; y < screenHeight; y += 60) {
+        for (int y = (int) LevelData.GROUND_Y; y < screenHeight; y += 60) {
             shapes.line(0, y, screenWidth, y);
         }
 
@@ -300,12 +339,106 @@ public class GameplayScreen extends ScreenAdapter {
         shapes.end();
     }
 
-    private void drawHUD() {
+    /**
+     * Bottom rhythm pulse bar inside y = 0..70 (below your ground strip).
+     * Paired beat ticks glide inward and collide at center on every beat.
+     */
+    private void drawRhythmPulseBar(float beatProgress, float beatPulse) {
+        float barWidth = Math.min(460f, screenWidth - 80f);
+        float barHeight = 20f;
+        float barX = (screenWidth - barWidth) / 2f;
+        float barY = 24f;
+        float centerX = barX + barWidth / 2f;
+        float halfBar = barWidth / 2f;
 
-        float progress = Math.min(
-                cameraX / (LevelData.LEVEL_LENGTH - screenWidth),
-                1f
-        );
+        JudgementStrategy strategy = judgementEngine.getStrategy();
+        float maxBarMs = Math.max(strategy.getMissWindowMs(), levelData.getConfig().getSecondsPerBeat() * 500f);
+
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+
+        shapes.setColor(0.06f, 0.04f, 0.14f, 0.9f);
+        shapes.rect(barX, barY, barWidth, barHeight);
+
+        float goodHalfPx = (strategy.getGoodWindowMs() / maxBarMs) * halfBar;
+        shapes.setColor(0.3f, 0.85f, 0.35f, 0.20f);
+        shapes.rect(centerX - goodHalfPx, barY, goodHalfPx * 2f, barHeight);
+
+        float perfectHalfPx = (strategy.getPerfectWindowMs() / maxBarMs) * halfBar;
+        shapes.setColor(0f, 0.9f, 1f, 0.30f + beatPulse * 0.20f);
+        shapes.rect(centerX - perfectHalfPx, barY, perfectHalfPx * 2f, barHeight);
+
+        for (int i = 0; i < 2; i++) {
+            float beatsRemaining = (1f - beatProgress) + i;
+            float norm = beatsRemaining / 2f;
+            float offset = norm * halfBar;
+            float alpha = 1f - norm * 0.65f;
+            float tickW = 4f + (1f - norm) * 3f;
+
+            shapes.setColor(0f, 0.9f, 1f, alpha);
+            shapes.rect(centerX - offset - tickW / 2f, barY - 4f, tickW, barHeight + 8f);
+            shapes.rect(centerX + offset - tickW / 2f, barY - 4f, tickW, barHeight + 8f);
+        }
+
+        float receptorW = 4f + beatPulse * 6f;
+        shapes.setColor(1f, 0.95f, 0.4f, 0.95f);
+        shapes.rect(centerX - receptorW / 2f, barY - 6f, receptorW, barHeight + 12f);
+
+        if (judgementEngine.hasActiveFeedback()) {
+            JudgementResult res = judgementEngine.getLatestResult();
+            float clampedMs = Math.max(-maxBarMs, Math.min(maxBarMs, res.signedOffsetMs()));
+            float hitX = centerX + (clampedMs / maxBarMs) * halfBar;
+            Color c = judgementColor(res);
+            shapes.setColor(c.r, c.g, c.b, judgementEngine.getFeedbackAlpha());
+            shapes.rect(hitX - 3f, barY - 8f, 6f, barHeight + 16f);
+        }
+
+        shapes.end();
+        Gdx.gl.glDisable(GL20.GL_BLEND);
+    }
+
+    private void drawJudgementPopup() {
+        if (!judgementEngine.hasActiveFeedback()) {
+            return;
+        }
+        JudgementResult res = judgementEngine.getLatestResult();
+        float alpha = judgementEngine.getFeedbackAlpha();
+        float rise = (1f - alpha) * 28f;
+        Color baseColor = judgementColor(res);
+
+        batch.begin();
+
+        font.getData().setScale(res.scored() ? 2.1f : 1.5f);
+        font.setColor(baseColor.r, baseColor.g, baseColor.b, alpha);
+        String label = res.getHeaderLabel();
+        layout.setText(font, label);
+        font.draw(batch, label, (screenWidth - layout.width) / 2f, screenHeight * 0.72f + rise);
+
+        font.getData().setScale(1.05f);
+        font.setColor(1f, 1f, 1f, alpha * 0.9f);
+        String timing = res.getTimingLabel();
+        layout.setText(font, timing);
+        font.draw(batch, timing, (screenWidth - layout.width) / 2f, screenHeight * 0.72f - 28f + rise);
+
+        batch.end();
+    }
+
+    private Color judgementColor(JudgementResult result) {
+        if (!result.scored()) {
+            return Color.LIGHT_GRAY;
+        }
+        return switch (result.judgement()) {
+            case PERFECT -> Color.CYAN;
+            case GOOD -> Color.LIME;
+            case MISS -> Color.SCARLET;
+        };
+    }
+
+    private void drawHUD(float currentBeat) {
+
+        SongConfig cfg = levelData.getConfig();
+        float progress = songClock.getProgress();
 
         batch.begin();
 
@@ -314,7 +447,7 @@ public class GameplayScreen extends ScreenAdapter {
 
         font.draw(
                 batch,
-                "NEON PULSE",
+                "NEON PULSE — " + cfg.getTitle(),
                 30,
                 screenHeight - 30
         );
@@ -333,19 +466,39 @@ public class GameplayScreen extends ScreenAdapter {
                 screenHeight - 30
         );
 
-        font.getData().setScale(0.9f);
+        font.getData().setScale(0.95f);
         font.setColor(Color.CYAN);
+
+        String stats = String.format(
+                "BAR %d.%d  |  SCORE: %d  |  COMBO: %dx  |  ACC: %.1f%%  |  [%s]  |  BPM: %.0f  |  OFFSET: %+.0fms",
+                cfg.beatToBarNumber(currentBeat),
+                (int) Math.floor(cfg.beatToBeatInBar(currentBeat)),
+                scoreManager.getScore(),
+                scoreManager.getCombo(),
+                scoreManager.getAccuracy(),
+                judgementEngine.getStrategy().getName(),
+                cfg.getBpm(),
+                songClock.getCalibrationMs()
+        );
 
         font.draw(
                 batch,
-                "ESC : PAUSE    R : RESTART",
+                stats,
                 30,
-                screenHeight - 65
+                screenHeight - 62
+        );
+
+        font.getData().setScale(0.85f);
+        font.setColor(Color.LIGHT_GRAY);
+        font.draw(
+                batch,
+                "SPACE: JUMP ON BEAT  |  ESC: PAUSE  |  R: RESTART  |  1/2: MODE  |  [/]: OFFSET",
+                30,
+                screenHeight - 108
         );
 
         batch.end();
 
-        // Progress bar
         shapes.begin(ShapeRenderer.ShapeType.Filled);
 
         shapes.setColor(0.18f, 0.12f, 0.3f, 1f);
@@ -366,7 +519,6 @@ public class GameplayScreen extends ScreenAdapter {
                 8
         );
 
-        // Pause button
         shapes.setColor(0.35f, 0.12f, 0.55f, 1f);
 
         shapes.rect(
@@ -442,22 +594,31 @@ public class GameplayScreen extends ScreenAdapter {
         drawOverlay();
 
         drawPanel(
-                screenWidth / 2f - 200,
-                screenHeight / 2f - 160,
-                400,
-                320
+                screenWidth / 2f - 220,
+                screenHeight / 2f - 170,
+                440,
+                340
         );
 
         drawTitle(
                 "LEVEL COMPLETE!",
-                screenHeight / 2f + 100
+                screenHeight / 2f + 115
         );
 
         drawText(
-                "100% COMPLETE",
-                screenHeight / 2f + 45,
+                String.format("SCORE: %d  |  MAX COMBO: %d  |  ACC: %.1f%%",
+                        scoreManager.getScore(), scoreManager.getMaxCombo(), scoreManager.getAccuracy()),
+                screenHeight / 2f + 62,
                 Color.CYAN,
-                1.3f
+                1.05f
+        );
+
+        drawText(
+                String.format("PERFECT: %d   GOOD: %d   MISS: %d",
+                        scoreManager.getPerfectCount(), scoreManager.getGoodCount(), scoreManager.getMissCount()),
+                screenHeight / 2f + 30,
+                Color.LIGHT_GRAY,
+                1.0f
         );
 
         drawButton(
@@ -603,18 +764,21 @@ public class GameplayScreen extends ScreenAdapter {
 
     private void restartLevel() {
 
+        scoreManager.reset();
+        judgementEngine.reset();
         player.reset();
         gameOver = false;
 
-        elapsedTime = 0f;
         cameraX = 0f;
 
         paused = false;
         completed = false;
+        songClock.start();
     }
 
     private void returnToMenu() {
 
+        songClock.stop();
         game.setScreen(new MainMenuScreen(game));
         dispose();
     }
