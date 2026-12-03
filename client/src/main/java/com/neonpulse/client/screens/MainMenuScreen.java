@@ -3,6 +3,7 @@ package com.neonpulse.client.screens;
 
 import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.Color;
@@ -22,15 +23,17 @@ public class MainMenuScreen extends ScreenAdapter {
     private GlyphLayout layout;
 
     private float time = 0f;
+    private float width;
+    private float height;
 
-    private final float buttonWidth = 260;
-    private final float buttonHeight = 60;
+    private final float buttonWidth = 260f;
+    private final float buttonHeight = 55f;
 
     private float startX, startY;
+    private float settingsX, settingsY;
     private float exitX, exitY;
 
-    private final Color background =
-            new Color(0.025f, 0.025f, 0.075f, 1f);
+    private boolean disposed = false;
 
     private final Color cyan =
             new Color(0f, 0.85f, 1f, 1f);
@@ -38,8 +41,11 @@ public class MainMenuScreen extends ScreenAdapter {
     private final Color purple =
             new Color(0.65f, 0.15f, 1f, 1f);
 
-    private final Color magenta =
-            new Color(1f, 0.15f, 0.5f, 1f);
+    private final Color pink =
+            new Color(1f, 0.15f, 0.48f, 1f);
+
+    private final Color background =
+            new Color(0.018f, 0.018f, 0.055f, 1f);
 
     public MainMenuScreen(Game game) {
         this.game = game;
@@ -53,9 +59,20 @@ public class MainMenuScreen extends ScreenAdapter {
         font = new BitmapFont();
         layout = new GlyphLayout();
 
-        updateButtonPositions();
+        updateLayout();
 
         Gdx.input.setInputProcessor(new InputAdapter() {
+
+            @Override
+            public boolean keyDown(int keycode) {
+
+                if (keycode == Input.Keys.ESCAPE) {
+                    Gdx.app.exit();
+                    return true;
+                }
+
+                return false;
+            }
 
             @Override
             public boolean touchDown(
@@ -68,16 +85,17 @@ public class MainMenuScreen extends ScreenAdapter {
                 float x = screenX;
                 float y = Gdx.graphics.getHeight() - screenY;
 
-                if (insideButton(x, y, startX, startY)) {
-
-                    game.setScreen(new GameplayScreen(game));
-                    dispose();
-
+                if (inside(x, y, startX, startY)) {
+                    game.setScreen(new LevelSelectScreen(game));
                     return true;
                 }
 
-                if (insideButton(x, y, exitX, exitY)) {
+                if (inside(x, y, settingsX, settingsY)) {
+                    game.setScreen(new SettingsScreen(game));
+                    return true;
+                }
 
+                if (inside(x, y, exitX, exitY)) {
                     Gdx.app.exit();
                     return true;
                 }
@@ -87,29 +105,33 @@ public class MainMenuScreen extends ScreenAdapter {
         });
     }
 
-    private void updateButtonPositions() {
+    private void updateLayout() {
 
-        float centerX = Gdx.graphics.getWidth() / 2f;
-        float centerY = Gdx.graphics.getHeight() / 2f;
+        width = Gdx.graphics.getWidth();
+        height = Gdx.graphics.getHeight();
+
+        float centerX = width / 2f;
+        float centerY = height / 2f;
 
         startX = centerX - buttonWidth / 2f;
-        startY = centerY - 55;
+        startY = centerY - 30f;
+
+        settingsX = centerX - buttonWidth / 2f;
+        settingsY = centerY - 100f;
 
         exitX = centerX - buttonWidth / 2f;
-        exitY = centerY - 145;
+        exitY = centerY - 170f;
     }
 
-    private boolean insideButton(
+    private boolean inside(
             float x,
             float y,
             float bx,
             float by
     ) {
 
-        return x >= bx
-                && x <= bx + buttonWidth
-                && y >= by
-                && y <= by + buttonHeight;
+        return x >= bx && x <= bx + buttonWidth
+                && y >= by && y <= by + buttonHeight;
     }
 
     @Override
@@ -117,7 +139,7 @@ public class MainMenuScreen extends ScreenAdapter {
 
         time += delta;
 
-        updateButtonPositions();
+        updateLayout();
 
         Gdx.gl.glClearColor(
                 background.r,
@@ -128,20 +150,18 @@ public class MainMenuScreen extends ScreenAdapter {
 
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
 
-        float width = Gdx.graphics.getWidth();
-        float height = Gdx.graphics.getHeight();
-
-        drawBackground(width, height);
+        drawBackground();
+        drawDecorations();
+        drawTitle();
         drawButtons();
-        drawText(width, height);
+        drawFooter();
     }
 
-    private void drawBackground(float width, float height) {
+    private void drawBackground() {
 
         shapes.begin(ShapeRenderer.ShapeType.Line);
 
-        // Neon grid
-        shapes.setColor(0.15f, 0.1f, 0.3f, 0.35f);
+        shapes.setColor(0.13f, 0.08f, 0.28f, 0.4f);
 
         for (int x = 0; x < width; x += 60) {
             shapes.line(x, 0, x, height);
@@ -151,148 +171,178 @@ public class MainMenuScreen extends ScreenAdapter {
             shapes.line(0, y, width, y);
         }
 
-        // Animated neon line
-        float pulse = 0.5f + 0.5f *
-                (float) Math.sin(time * 2f);
+        shapes.end();
+    }
+
+    private void drawDecorations() {
+
+        float pulse = 0.5f +
+                0.5f * (float) Math.sin(time * 3f);
+
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
 
         shapes.setColor(
                 cyan.r,
                 cyan.g,
                 cyan.b,
-                0.4f + pulse * 0.6f
+                0.3f + pulse * 0.5f
         );
 
-        shapes.rectLine(0, 90, width, 90, 3);
+        shapes.rect(0, 85, width, 3);
+
+        shapes.setColor(purple);
+
+        shapes.rect(0, height - 20, width, 2);
 
         shapes.end();
-    }
 
-    private void drawButtons() {
+        shapes.begin(ShapeRenderer.ShapeType.Line);
 
-        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        shapes.setColor(0.4f, 0.15f, 0.8f, 0.6f);
 
-        // Start button
-        shapes.setColor(0.25f, 0.08f, 0.45f, 1f);
-
-        shapes.rect(
-                startX,
-                startY,
-                buttonWidth,
-                buttonHeight
+        shapes.circle(
+                width * 0.15f,
+                height * 0.65f,
+                65 + pulse * 8
         );
 
-        shapes.setColor(cyan);
-
-        shapes.rect(
-                startX,
-                startY + buttonHeight - 3,
-                buttonWidth,
-                3
-        );
-
-        // Exit button
-        shapes.setColor(0.15f, 0.08f, 0.25f, 1f);
-
-        shapes.rect(
-                exitX,
-                exitY,
-                buttonWidth,
-                buttonHeight
-        );
-
-        shapes.setColor(magenta);
-
-        shapes.rect(
-                exitX,
-                exitY + buttonHeight - 3,
-                buttonWidth,
-                3
+        shapes.circle(
+                width * 0.85f,
+                height * 0.65f,
+                65 + pulse * 8
         );
 
         shapes.end();
     }
 
-    private void drawText(float width, float height) {
+    private void drawTitle() {
 
         batch.begin();
 
-        // Main title
-        font.getData().setScale(4f);
-        font.setColor(purple);
+        font.getData().setScale(4.2f);
+        font.setColor(cyan);
 
-        String title = "NEON PULSE";
+        drawCentered(
+                "NEON PULSE",
+                height * 0.82f
+        );
 
-        layout.setText(font, title);
+        font.getData().setScale(1.15f);
+        font.setColor(pink);
 
-        font.draw(
-                batch,
-                title,
-                (width - layout.width) / 2f,
+        drawCentered(
+                "JUMP. DODGE. SYNC.",
                 height * 0.72f
         );
 
-        // Subtitle
-        font.getData().setScale(1.2f);
-        font.setColor(cyan);
-
-        String subtitle = "JUMP. DODGE. SYNC.";
-
-        layout.setText(font, subtitle);
-
-        font.draw(
-                batch,
-                subtitle,
-                (width - layout.width) / 2f,
-                height * 0.62f
-        );
-
-        // Start button
-        font.getData().setScale(1.6f);
-        font.setColor(Color.WHITE);
-
-        String startText = "START GAME";
-
-        layout.setText(font, startText);
-
-        font.draw(
-                batch,
-                startText,
-                startX + (buttonWidth - layout.width) / 2f,
-                startY + 38
-        );
-
-        // Exit button
-        String exitText = "EXIT";
-
-        layout.setText(font, exitText);
-
-        font.draw(
-                batch,
-                exitText,
-                exitX + (buttonWidth - layout.width) / 2f,
-                exitY + 38
-        );
-
-        // Footer
         font.getData().setScale(0.9f);
         font.setColor(Color.LIGHT_GRAY);
 
-        String footer = "NEON PULSE - 2D RHYTHM PLATFORMER";
-
-        layout.setText(font, footer);
-
-        font.draw(
-                batch,
-                footer,
-                (width - layout.width) / 2f,
-                35
+        drawCentered(
+                "A 2D RHYTHM PLATFORMER",
+                height * 0.66f
         );
 
         batch.end();
     }
 
+    private void drawButtons() {
+
+        drawButton("START GAME", startX, startY, cyan);
+
+        drawButton("SETTINGS", settingsX, settingsY, purple);
+
+        drawButton("EXIT", exitX, exitY, pink);
+    }
+
+    private void drawButton(
+            String text,
+            float x,
+            float y,
+            Color accent
+    ) {
+
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+
+        shapes.setColor(0.08f, 0.055f, 0.20f, 1f);
+
+        shapes.rect(
+                x,
+                y,
+                buttonWidth,
+                buttonHeight
+        );
+
+        shapes.setColor(accent);
+
+        shapes.rect(
+                x,
+                y + buttonHeight - 3,
+                buttonWidth,
+                3
+        );
+
+        shapes.end();
+
+        batch.begin();
+
+        font.getData().setScale(1.3f);
+        font.setColor(Color.WHITE);
+
+        layout.setText(font, text);
+
+        font.draw(
+                batch,
+                text,
+                x + (buttonWidth - layout.width) / 2f,
+                y + (buttonHeight + layout.height) / 2f
+        );
+
+        batch.end();
+    }
+
+    private void drawFooter() {
+
+        batch.begin();
+
+        font.getData().setScale(0.8f);
+        font.setColor(Color.GRAY);
+
+        drawCentered(
+                "NEON PULSE | OOP FINAL PROJECT",
+                35f
+        );
+
+        batch.end();
+    }
+
+    private void drawCentered(String text, float y) {
+
+        layout.setText(font, text);
+
+        font.draw(
+                batch,
+                text,
+                (width - layout.width) / 2f,
+                y
+        );
+    }
+
+    @Override
+    public void hide() {
+        disposeResources();
+    }
+
     @Override
     public void dispose() {
+        disposeResources();
+    }
+
+    private void disposeResources() {
+
+        if (disposed) return;
+
+        disposed = true;
 
         if (shapes != null) shapes.dispose();
         if (batch != null) batch.dispose();
