@@ -1,0 +1,672 @@
+
+package com.neonpulse.client.screens;
+
+import com.badlogic.gdx.Game;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.InputAdapter;
+import com.badlogic.gdx.ScreenAdapter;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+
+public class SettingsScreen extends ScreenAdapter {
+
+    private final Game game;
+
+    private ShapeRenderer shapes;
+    private SpriteBatch batch;
+    private BitmapFont font;
+    private GlyphLayout layout;
+
+    // Shared settings values
+    public static float musicVolume = 0.75f;
+    public static float sfxVolume = 0.85f;
+    public static float rhythmOffset = 0f;
+    public static boolean beatGuide = true;
+
+    private float time = 0f;
+
+    private float width;
+    private float height;
+
+    private float panelX;
+    private float panelY;
+    private float panelWidth;
+    private float panelHeight;
+
+    private float musicSliderX;
+    private float sfxSliderX;
+    private float offsetSliderX;
+
+    private float sliderWidth = 300f;
+
+    private float musicSliderY;
+    private float sfxSliderY;
+    private float offsetSliderY;
+
+    private float beatToggleX;
+    private float beatToggleY;
+
+    private float backX;
+    private float backY;
+
+    private boolean draggingMusic = false;
+    private boolean draggingSfx = false;
+    private boolean draggingOffset = false;
+
+    private final Color background =
+            new Color(0.018f, 0.018f, 0.055f, 1f);
+
+    private final Color cyan =
+            new Color(0f, 0.85f, 1f, 1f);
+
+    private final Color purple =
+            new Color(0.55f, 0.2f, 1f, 1f);
+
+    private final Color pink =
+            new Color(1f, 0.15f, 0.48f, 1f);
+
+    public SettingsScreen(Game game) {
+        this.game = game;
+    }
+
+    @Override
+    public void show() {
+
+        shapes = new ShapeRenderer();
+        batch = new SpriteBatch();
+        font = new BitmapFont();
+        layout = new GlyphLayout();
+
+        updateLayout();
+
+        Gdx.input.setInputProcessor(new InputAdapter() {
+
+            @Override
+            public boolean keyDown(int keycode) {
+
+                if (keycode == Input.Keys.ESCAPE) {
+                    goBack();
+                    return true;
+                }
+
+                return false;
+            }
+
+            @Override
+            public boolean touchDown(
+                    int screenX,
+                    int screenY,
+                    int pointer,
+                    int button
+            ) {
+
+                float x = screenX;
+                float y = Gdx.graphics.getHeight() - screenY;
+
+                if (inside(
+                        x, y,
+                        backX, backY,
+                        180, 48
+                )) {
+                    goBack();
+                    return true;
+                }
+
+                if (inside(
+                        x, y,
+                        beatToggleX, beatToggleY,
+                        70, 32
+                )) {
+                    beatGuide = !beatGuide;
+                    return true;
+                }
+
+                if (insideSlider(x, y, musicSliderY)) {
+                    draggingMusic = true;
+                    updateSlider(x, "music");
+                    return true;
+                }
+
+                if (insideSlider(x, y, sfxSliderY)) {
+                    draggingSfx = true;
+                    updateSlider(x, "sfx");
+                    return true;
+                }
+
+                if (insideSlider(x, y, offsetSliderY)) {
+                    draggingOffset = true;
+                    updateSlider(x, "offset");
+                    return true;
+                }
+
+                return false;
+            }
+
+            @Override
+            public boolean touchDragged(
+                    int screenX,
+                    int screenY,
+                    int pointer
+            ) {
+
+                float x = screenX;
+
+                if (draggingMusic) {
+                    updateSlider(x, "music");
+                    return true;
+                }
+
+                if (draggingSfx) {
+                    updateSlider(x, "sfx");
+                    return true;
+                }
+
+                if (draggingOffset) {
+                    updateSlider(x, "offset");
+                    return true;
+                }
+
+                return false;
+            }
+
+            @Override
+            public boolean touchUp(
+                    int screenX,
+                    int screenY,
+                    int pointer,
+                    int button
+            ) {
+
+                draggingMusic = false;
+                draggingSfx = false;
+                draggingOffset = false;
+
+                return true;
+            }
+        });
+    }
+
+    private void updateLayout() {
+
+        width = Gdx.graphics.getWidth();
+        height = Gdx.graphics.getHeight();
+
+        panelWidth = Math.min(620f, width - 50f);
+        panelHeight = Math.min(590f, height - 40f);
+
+        panelX = (width - panelWidth) / 2f;
+        panelY = (height - panelHeight) / 2f;
+
+        musicSliderX = panelX + 75;
+        sfxSliderX = panelX + 75;
+        offsetSliderX = panelX + 75;
+
+        musicSliderY = panelY + panelHeight - 220;
+        sfxSliderY = panelY + panelHeight - 315;
+        offsetSliderY = panelY + panelHeight - 410;
+
+        beatToggleX = panelX + panelWidth - 150;
+        beatToggleY = panelY + 90;
+
+        backX = panelX + (panelWidth - 180) / 2f;
+        backY = panelY + 25;
+    }
+
+    private boolean inside(
+            float x,
+            float y,
+            float bx,
+            float by,
+            float bw,
+            float bh
+    ) {
+
+        return x >= bx && x <= bx + bw
+                && y >= by && y <= by + bh;
+    }
+
+    private boolean insideSlider(float x, float y, float sliderY) {
+
+        return x >= musicSliderX - 15
+                && x <= musicSliderX + sliderWidth + 15
+                && y >= sliderY - 20
+                && y <= sliderY + 20;
+    }
+
+    private void updateSlider(float x, String type) {
+
+        float value = Math.max(
+                0f,
+                Math.min(1f, (x - musicSliderX) / sliderWidth)
+        );
+
+        switch (type) {
+
+            case "music":
+                musicVolume = value;
+                break;
+
+            case "sfx":
+                sfxVolume = value;
+                break;
+
+            case "offset":
+                rhythmOffset = -100f + value * 200f;
+                break;
+        }
+    }
+
+    @Override
+    public void render(float delta) {
+
+        time += delta;
+
+        updateLayout();
+
+        Gdx.gl.glClearColor(
+                background.r,
+                background.g,
+                background.b,
+                background.a
+        );
+
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+
+        drawBackground();
+        drawPanel();
+        drawHeader();
+        drawAudioSettings();
+        drawGameplaySettings();
+        drawBackButton();
+    }
+
+    private void drawBackground() {
+
+        shapes.begin(ShapeRenderer.ShapeType.Line);
+
+        shapes.setColor(0.12f, 0.08f, 0.25f, 0.5f);
+
+        for (int x = 0; x < width; x += 55) {
+            shapes.line(x, 0, x, height);
+        }
+
+        for (int y = 0; y < height; y += 55) {
+            shapes.line(0, y, width, y);
+        }
+
+        float pulse = 0.5f +
+                0.5f * (float) Math.sin(time * 2.5f);
+
+        shapes.setColor(
+                cyan.r,
+                cyan.g,
+                cyan.b,
+                0.3f + pulse * 0.7f
+        );
+
+        shapes.rectLine(0, 70, width, 70, 2);
+
+        shapes.end();
+    }
+
+    private void drawPanel() {
+
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+
+        shapes.setColor(0.055f, 0.045f, 0.13f, 1f);
+
+        shapes.rect(
+                panelX,
+                panelY,
+                panelWidth,
+                panelHeight
+        );
+
+        shapes.setColor(0.12f, 0.08f, 0.25f, 1f);
+
+        shapes.rect(
+                panelX + 15,
+                panelY + 15,
+                panelWidth - 30,
+                panelHeight - 30
+        );
+
+        shapes.setColor(cyan);
+
+        shapes.rect(
+                panelX,
+                panelY + panelHeight - 3,
+                panelWidth,
+                3
+        );
+
+        shapes.end();
+
+        shapes.begin(ShapeRenderer.ShapeType.Line);
+
+        shapes.setColor(0.25f, 0.2f, 0.45f, 1f);
+
+        shapes.rect(
+                panelX + 15,
+                panelY + 15,
+                panelWidth - 30,
+                panelHeight - 30
+        );
+
+        shapes.end();
+    }
+
+    private void drawHeader() {
+
+        batch.begin();
+
+        font.getData().setScale(2.7f);
+        font.setColor(cyan);
+
+        drawCentered(
+                "SETTINGS",
+                panelY + panelHeight - 85
+        );
+
+        font.getData().setScale(0.9f);
+        font.setColor(Color.LIGHT_GRAY);
+
+        drawCentered(
+                "CUSTOMIZE YOUR EXPERIENCE",
+                panelY + panelHeight - 115
+        );
+
+        batch.end();
+
+        shapes.begin(ShapeRenderer.ShapeType.Line);
+
+        shapes.setColor(purple);
+
+        shapes.line(
+                panelX + 40,
+                panelY + panelHeight - 140,
+                panelX + panelWidth - 40,
+                panelY + panelHeight - 140
+        );
+
+        shapes.end();
+    }
+
+    private void drawAudioSettings() {
+
+        batch.begin();
+
+        font.getData().setScale(1.3f);
+        font.setColor(pink);
+
+        font.draw(
+                batch,
+                "AUDIO",
+                musicSliderX,
+                musicSliderY + 65
+        );
+
+        font.setColor(Color.WHITE);
+        font.getData().setScale(1.05f);
+
+        font.draw(
+                batch,
+                "Music Volume",
+                musicSliderX,
+                musicSliderY + 32
+        );
+
+        font.draw(
+                batch,
+                "Sound Effects",
+                sfxSliderX,
+                sfxSliderY + 32
+        );
+
+        font.getData().setScale(0.95f);
+        font.setColor(Color.LIGHT_GRAY);
+
+        font.draw(
+                batch,
+                "RHYTHM OFFSET",
+                offsetSliderX,
+                offsetSliderY + 50
+        );
+
+        font.getData().setScale(0.9f);
+        font.setColor(cyan);
+
+        String offsetText =
+                String.format("%+.0f ms", rhythmOffset);
+
+        font.draw(
+                batch,
+                offsetText,
+                offsetSliderX + sliderWidth + 15,
+                offsetSliderY + 5
+        );
+
+        batch.end();
+
+        drawSlider(musicSliderX, musicSliderY, musicVolume, cyan);
+
+        drawSlider(sfxSliderX, sfxSliderY, sfxVolume, pink);
+
+        float offsetValue = (rhythmOffset + 100f) / 200f;
+
+        drawSlider(offsetSliderX, offsetSliderY, offsetValue, purple);
+    }
+
+    private void drawSlider(
+            float x,
+            float y,
+            float value,
+            Color accent
+    ) {
+
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+
+        // Slider track
+        shapes.setColor(0.2f, 0.16f, 0.3f, 1f);
+
+        shapes.rect(
+                x,
+                y,
+                sliderWidth,
+                7
+        );
+
+        // Filled track
+        shapes.setColor(accent);
+
+        shapes.rect(
+                x,
+                y,
+                sliderWidth * value,
+                7
+        );
+
+        // Slider knob
+        float knobX = x + sliderWidth * value;
+
+        shapes.circle(
+                knobX,
+                y + 3.5f,
+                10
+        );
+
+        shapes.end();
+
+        batch.begin();
+
+        font.getData().setScale(0.85f);
+        font.setColor(Color.LIGHT_GRAY);
+
+        String percentage = String.format(
+                "%.0f%%",
+                value * 100f
+        );
+
+        font.draw(
+                batch,
+                percentage,
+                x + sliderWidth + 18,
+                y + 6
+        );
+
+        batch.end();
+    }
+
+    private void drawGameplaySettings() {
+
+        batch.begin();
+
+        font.getData().setScale(1.15f);
+        font.setColor(pink);
+
+        font.draw(
+                batch,
+                "GAMEPLAY",
+                musicSliderX,
+                beatToggleY + 70
+        );
+
+        font.getData().setScale(1f);
+        font.setColor(Color.WHITE);
+
+        font.draw(
+                batch,
+                "Beat Guide",
+                musicSliderX,
+                beatToggleY + 20
+        );
+
+        font.getData().setScale(0.8f);
+        font.setColor(Color.LIGHT_GRAY);
+
+        font.draw(
+                batch,
+                "Show visual rhythm indicators",
+                musicSliderX,
+                beatToggleY - 5
+        );
+
+        batch.end();
+
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+
+        shapes.setColor(
+                beatGuide ? cyan : Color.DARK_GRAY
+        );
+
+        shapes.rect(
+                beatToggleX,
+                beatToggleY,
+                70,
+                32
+        );
+
+        shapes.setColor(
+                beatGuide ? purple : Color.GRAY
+        );
+
+        float knobX = beatGuide
+                ? beatToggleX + 52
+                : beatToggleX + 18;
+
+        shapes.circle(
+                knobX,
+                beatToggleY + 16,
+                11
+        );
+
+        shapes.end();
+    }
+
+    private void drawBackButton() {
+
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+
+        shapes.setColor(0.15f, 0.08f, 0.3f, 1f);
+
+        shapes.rect(
+                backX,
+                backY,
+                180,
+                48
+        );
+
+        shapes.setColor(cyan);
+
+        shapes.rect(
+                backX,
+                backY + 45,
+                180,
+                3
+        );
+
+        shapes.end();
+
+        batch.begin();
+
+        font.getData().setScale(1.1f);
+        font.setColor(Color.WHITE);
+
+        drawCentered(
+                "BACK",
+                backY + 31,
+                backX + 90
+        );
+
+        batch.end();
+    }
+
+    private void drawCentered(
+            String text,
+            float y
+    ) {
+
+        layout.setText(font, text);
+
+        font.draw(
+                batch,
+                text,
+                (width - layout.width) / 2f,
+                y
+        );
+    }
+
+    private void drawCentered(
+            String text,
+            float y,
+            float centerX
+    ) {
+
+        layout.setText(font, text);
+
+        font.draw(
+                batch,
+                text,
+                centerX - layout.width / 2f,
+                y
+        );
+    }
+
+    private void goBack() {
+
+        game.setScreen(new MainMenuScreen(game));
+    }
+
+    @Override
+    public void dispose() {
+
+        if (shapes != null) shapes.dispose();
+        if (batch != null) batch.dispose();
+        if (font != null) font.dispose();
+    }
+}

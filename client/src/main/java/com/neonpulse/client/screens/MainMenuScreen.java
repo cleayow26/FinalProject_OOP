@@ -3,6 +3,7 @@ package com.neonpulse.client.screens;
 
 import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.Color;
@@ -11,51 +12,105 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Rectangle;
+import com.neonpulse.client.NeonPulseGame;
 
 public class MainMenuScreen extends ScreenAdapter {
 
-    private final Game game;
+    private final NeonPulseGame game;
 
-    private ShapeRenderer shapes;
+    private ShapeRenderer shape;
     private SpriteBatch batch;
-    private BitmapFont font;
+
+    private BitmapFont titleFont;
+    private BitmapFont subtitleFont;
+    private BitmapFont buttonFont;
+
     private GlyphLayout layout;
 
-    private float time = 0f;
-
-    private final float buttonWidth = 260;
-    private final float buttonHeight = 60;
-
-    private float startX, startY;
-    private float exitX, exitY;
-
     private final Color background =
-            new Color(0.025f, 0.025f, 0.075f, 1f);
+            new Color(0.025f, 0.035f, 0.09f, 1f);
 
     private final Color cyan =
-            new Color(0f, 0.85f, 1f, 1f);
+            new Color(0.1f, 0.9f, 1f, 1f);
 
     private final Color purple =
-            new Color(0.65f, 0.15f, 1f, 1f);
+            new Color(0.65f, 0.35f, 1f, 1f);
 
-    private final Color magenta =
-            new Color(1f, 0.15f, 0.5f, 1f);
+    private final Color muted =
+            new Color(0.55f, 0.62f, 0.75f, 1f);
 
-    public MainMenuScreen(Game game) {
+    private final Rectangle startButton = new Rectangle();
+    private final Rectangle leaderboardButton = new Rectangle();
+    private final Rectangle settingsButton = new Rectangle();
+    private final Rectangle exitButton = new Rectangle();
+
+    private static final float TRANSITION_DURATION = 0.3f;
+
+    private boolean transitioning = false;
+    private boolean disposed = false;
+
+    private float transitionTimer = 0f;
+
+    private Runnable transitionAction;
+
+    public MainMenuScreen(NeonPulseGame game) {
         this.game = game;
+        initialize();
     }
 
-    @Override
-    public void show() {
+    public MainMenuScreen(Game game) {
+        this((NeonPulseGame) game);
+    }
 
-        shapes = new ShapeRenderer();
+    private void initialize() {
+
+        shape = new ShapeRenderer();
         batch = new SpriteBatch();
-        font = new BitmapFont();
+
+        titleFont = new BitmapFont();
+        titleFont.getData().setScale(5f);
+
+        subtitleFont = new BitmapFont();
+        subtitleFont.getData().setScale(1.15f);
+
+        buttonFont = new BitmapFont();
+        buttonFont.getData().setScale(1.35f);
+
         layout = new GlyphLayout();
 
-        updateButtonPositions();
-
         Gdx.input.setInputProcessor(new InputAdapter() {
+
+            @Override
+            public boolean keyDown(int keycode) {
+
+                if (transitioning) {
+                    return true;
+                }
+
+                if (keycode == Input.Keys.NUM_1) {
+                    startGame();
+                    return true;
+                }
+
+                if (keycode == Input.Keys.NUM_2) {
+                    openLeaderboard();
+                    return true;
+                }
+
+                if (keycode == Input.Keys.NUM_3) {
+                    openSettings();
+                    return true;
+                }
+
+                if (keycode == Input.Keys.ESCAPE) {
+                    exitGame();
+                    return true;
+                }
+
+                return false;
+            }
 
             @Override
             public boolean touchDown(
@@ -65,20 +120,30 @@ public class MainMenuScreen extends ScreenAdapter {
                     int button
             ) {
 
-                float x = screenX;
-                float y = Gdx.graphics.getHeight() - screenY;
-
-                if (insideButton(x, y, startX, startY)) {
-
-                    game.setScreen(new GameplayScreen(game));
-                    dispose();
-
+                if (transitioning) {
                     return true;
                 }
 
-                if (insideButton(x, y, exitX, exitY)) {
+                float x = screenX;
+                float y = Gdx.graphics.getHeight() - screenY;
 
-                    Gdx.app.exit();
+                if (startButton.contains(x, y)) {
+                    startGame();
+                    return true;
+                }
+
+                if (leaderboardButton.contains(x, y)) {
+                    openLeaderboard();
+                    return true;
+                }
+
+                if (settingsButton.contains(x, y)) {
+                    openSettings();
+                    return true;
+                }
+
+                if (exitButton.contains(x, y)) {
+                    exitGame();
                     return true;
                 }
 
@@ -87,37 +152,8 @@ public class MainMenuScreen extends ScreenAdapter {
         });
     }
 
-    private void updateButtonPositions() {
-
-        float centerX = Gdx.graphics.getWidth() / 2f;
-        float centerY = Gdx.graphics.getHeight() / 2f;
-
-        startX = centerX - buttonWidth / 2f;
-        startY = centerY - 55;
-
-        exitX = centerX - buttonWidth / 2f;
-        exitY = centerY - 145;
-    }
-
-    private boolean insideButton(
-            float x,
-            float y,
-            float bx,
-            float by
-    ) {
-
-        return x >= bx
-                && x <= bx + buttonWidth
-                && y >= by
-                && y <= by + buttonHeight;
-    }
-
     @Override
     public void render(float delta) {
-
-        time += delta;
-
-        updateButtonPositions();
 
         Gdx.gl.glClearColor(
                 background.r,
@@ -128,174 +164,300 @@ public class MainMenuScreen extends ScreenAdapter {
 
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
 
+        drawBackground();
+        drawTitle();
+        drawMenuButtons();
+        drawFooter();
+
+        if (transitioning) {
+
+            transitionTimer += Math.min(delta, 0.05f);
+
+            float alpha = MathUtils.clamp(
+                    transitionTimer / TRANSITION_DURATION,
+                    0f,
+                    1f
+            );
+
+            drawTransition(alpha);
+
+            // Ganti screen setelah seluruh proses rendering selesai.
+            if (transitionTimer >= TRANSITION_DURATION) {
+
+                Runnable action = transitionAction;
+                transitionAction = null;
+
+                if (action != null) {
+                    action.run();
+                }
+            }
+        }
+    }
+
+    private void drawBackground() {
+
         float width = Gdx.graphics.getWidth();
         float height = Gdx.graphics.getHeight();
 
-        drawBackground(width, height);
-        drawButtons();
-        drawText(width, height);
-    }
+        shape.begin(ShapeRenderer.ShapeType.Line);
 
-    private void drawBackground(float width, float height) {
+        shape.setColor(0.08f, 0.2f, 0.32f, 0.4f);
 
-        shapes.begin(ShapeRenderer.ShapeType.Line);
-
-        // Neon grid
-        shapes.setColor(0.15f, 0.1f, 0.3f, 0.35f);
-
-        for (int x = 0; x < width; x += 60) {
-            shapes.line(x, 0, x, height);
+        // Grid sederhana.
+        for (int x = 0; x < width; x += 64) {
+            shape.line(x, 0, x, height);
         }
 
-        for (int y = 0; y < height; y += 60) {
-            shapes.line(0, y, width, y);
+        for (int y = 0; y < height; y += 64) {
+            shape.line(0, y, width, y);
         }
 
-        // Animated neon line
-        float pulse = 0.5f + 0.5f *
-                (float) Math.sin(time * 2f);
-
-        shapes.setColor(
-                cyan.r,
-                cyan.g,
-                cyan.b,
-                0.4f + pulse * 0.6f
-        );
-
-        shapes.rectLine(0, 90, width, 90, 3);
-
-        shapes.end();
+        shape.end();
     }
 
-    private void drawButtons() {
+    private void drawTitle() {
 
-        shapes.begin(ShapeRenderer.ShapeType.Filled);
-
-        // Start button
-        shapes.setColor(0.25f, 0.08f, 0.45f, 1f);
-
-        shapes.rect(
-                startX,
-                startY,
-                buttonWidth,
-                buttonHeight
-        );
-
-        shapes.setColor(cyan);
-
-        shapes.rect(
-                startX,
-                startY + buttonHeight - 3,
-                buttonWidth,
-                3
-        );
-
-        // Exit button
-        shapes.setColor(0.15f, 0.08f, 0.25f, 1f);
-
-        shapes.rect(
-                exitX,
-                exitY,
-                buttonWidth,
-                buttonHeight
-        );
-
-        shapes.setColor(magenta);
-
-        shapes.rect(
-                exitX,
-                exitY + buttonHeight - 3,
-                buttonWidth,
-                3
-        );
-
-        shapes.end();
-    }
-
-    private void drawText(float width, float height) {
+        float width = Gdx.graphics.getWidth();
+        float height = Gdx.graphics.getHeight();
 
         batch.begin();
 
-        // Main title
-        font.getData().setScale(4f);
-        font.setColor(purple);
+        titleFont.setColor(Color.WHITE);
 
-        String title = "NEON PULSE";
+        layout.setText(titleFont, "NEON PULSE");
 
-        layout.setText(font, title);
-
-        font.draw(
+        titleFont.draw(
                 batch,
-                title,
+                "NEON PULSE",
                 (width - layout.width) / 2f,
-                height * 0.72f
+                height * 0.83f
         );
 
-        // Subtitle
-        font.getData().setScale(1.2f);
-        font.setColor(cyan);
+        subtitleFont.setColor(cyan);
 
-        String subtitle = "JUMP. DODGE. SYNC.";
+        String subtitle = "FEEL THE BEAT. OWN THE RHYTHM.";
 
-        layout.setText(font, subtitle);
+        layout.setText(subtitleFont, subtitle);
 
-        font.draw(
+        subtitleFont.draw(
                 batch,
                 subtitle,
                 (width - layout.width) / 2f,
-                height * 0.62f
+                height * 0.75f
         );
 
-        // Start button
-        font.getData().setScale(1.6f);
-        font.setColor(Color.WHITE);
+        batch.end();
 
-        String startText = "START GAME";
+        shape.begin(ShapeRenderer.ShapeType.Line);
 
-        layout.setText(font, startText);
+        shape.setColor(purple);
 
-        font.draw(
-                batch,
-                startText,
-                startX + (buttonWidth - layout.width) / 2f,
-                startY + 38
+        shape.rect(
+                width * 0.28f,
+                height * 0.705f,
+                width * 0.44f,
+                2
         );
 
-        // Exit button
-        String exitText = "EXIT";
+        shape.end();
+    }
 
-        layout.setText(font, exitText);
+    private void drawMenuButtons() {
 
-        font.draw(
-                batch,
-                exitText,
-                exitX + (buttonWidth - layout.width) / 2f,
-                exitY + 38
+        float width = Gdx.graphics.getWidth();
+        float height = Gdx.graphics.getHeight();
+
+        float buttonWidth = 300;
+        float buttonHeight = 52;
+        float gap = 16;
+
+        float x = (width - buttonWidth) / 2f;
+        float firstY = height * 0.57f;
+
+        startButton.set(
+                x,
+                firstY,
+                buttonWidth,
+                buttonHeight
         );
 
-        // Footer
-        font.getData().setScale(0.9f);
-        font.setColor(Color.LIGHT_GRAY);
+        leaderboardButton.set(
+                x,
+                firstY - buttonHeight - gap,
+                buttonWidth,
+                buttonHeight
+        );
 
-        String footer = "NEON PULSE - 2D RHYTHM PLATFORMER";
+        settingsButton.set(
+                x,
+                firstY - (buttonHeight + gap) * 2,
+                buttonWidth,
+                buttonHeight
+        );
 
-        layout.setText(font, footer);
+        exitButton.set(
+                x,
+                firstY - (buttonHeight + gap) * 3,
+                buttonWidth,
+                buttonHeight
+        );
 
-        font.draw(
+        drawButton(startButton, "START GAME", cyan);
+        drawButton(leaderboardButton, "LEADERBOARD", purple);
+        drawButton(settingsButton, "SETTINGS", cyan);
+        drawButton(exitButton, "EXIT", purple);
+    }
+
+    private void drawButton(
+            Rectangle button,
+            String label,
+            Color accent
+    ) {
+
+        shape.begin(ShapeRenderer.ShapeType.Filled);
+
+        shape.setColor(0.055f, 0.075f, 0.15f, 1f);
+
+        shape.rect(
+                button.x,
+                button.y,
+                button.width,
+                button.height
+        );
+
+        shape.end();
+
+        shape.begin(ShapeRenderer.ShapeType.Line);
+
+        shape.setColor(accent);
+
+        shape.rect(
+                button.x,
+                button.y,
+                button.width,
+                button.height
+        );
+
+        shape.end();
+
+        batch.begin();
+
+        buttonFont.setColor(Color.WHITE);
+
+        layout.setText(buttonFont, label);
+
+        buttonFont.draw(
                 batch,
-                footer,
-                (width - layout.width) / 2f,
-                35
+                label,
+                button.x + (button.width - layout.width) / 2f,
+                button.y + (button.height + layout.height) / 2f
         );
 
         batch.end();
     }
 
+    private void drawFooter() {
+
+        float width = Gdx.graphics.getWidth();
+
+        batch.begin();
+
+        subtitleFont.setColor(muted);
+
+        String footer =
+                "1 START GAME     2 LEADERBOARD     3 SETTINGS     ESC EXIT";
+
+        layout.setText(subtitleFont, footer);
+
+        subtitleFont.draw(
+                batch,
+                footer,
+                (width - layout.width) / 2f,
+                25
+        );
+
+        batch.end();
+    }
+
+    private void drawTransition(float alpha) {
+
+        float width = Gdx.graphics.getWidth();
+        float height = Gdx.graphics.getHeight();
+
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+
+        Gdx.gl.glBlendFunc(
+                GL20.GL_SRC_ALPHA,
+                GL20.GL_ONE_MINUS_SRC_ALPHA
+        );
+
+        shape.begin(ShapeRenderer.ShapeType.Filled);
+
+        shape.setColor(0f, 0f, 0f, alpha);
+
+        shape.rect(0, 0, width, height);
+
+        shape.end();
+
+        Gdx.gl.glDisable(GL20.GL_BLEND);
+    }
+
+    private void startTransition(Runnable action) {
+
+        if (transitioning) {
+            return;
+        }
+
+        transitioning = true;
+        transitionTimer = 0f;
+        transitionAction = action;
+    }
+
+    private void startGame() {
+        startTransition(
+                () -> game.setScreen(new LevelSelectScreen(game))
+        );
+    }
+
+    private void openLeaderboard() {
+        startTransition(
+                () -> game.setScreen(new LeaderboardScreen(game))
+        );
+    }
+
+    private void openSettings() {
+        startTransition(
+                () -> game.setScreen(new SettingsScreen(game))
+        );
+    }
+
+    private void exitGame() {
+        Gdx.app.exit();
+    }
+
+    @Override
+    public void hide() {
+        disposeResources();
+    }
+
     @Override
     public void dispose() {
+        disposeResources();
+    }
 
-        if (shapes != null) shapes.dispose();
+    private void disposeResources() {
+
+        if (disposed) {
+            return;
+        }
+
+        disposed = true;
+
+        if (shape != null) shape.dispose();
         if (batch != null) batch.dispose();
-        if (font != null) font.dispose();
+
+        if (titleFont != null) titleFont.dispose();
+        if (subtitleFont != null) subtitleFont.dispose();
+        if (buttonFont != null) buttonFont.dispose();
     }
 }
