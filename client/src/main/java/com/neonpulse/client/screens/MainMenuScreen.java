@@ -11,6 +11,7 @@ import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
@@ -45,6 +46,7 @@ public class MainMenuScreen extends ScreenAdapter {
     private final Rectangle startButton = new Rectangle();
     private final Rectangle leaderboardButton = new Rectangle();
     private final Rectangle settingsButton = new Rectangle();
+    private final Rectangle signOutButton = new Rectangle();
     private final Rectangle exitButton = new Rectangle();
 
     private static final float TRANSITION_DURATION = 0.3f;
@@ -106,6 +108,13 @@ public class MainMenuScreen extends ScreenAdapter {
                     return true;
                 }
 
+                if (keycode == Input.Keys.NUM_4) {
+                    if (game.isBackendConnected()) {
+                        startTransition(game::signOut);
+                    }
+                    return true;
+                }
+
                 if (keycode == Input.Keys.ESCAPE) {
                     exitGame();
                     return true;
@@ -144,6 +153,13 @@ public class MainMenuScreen extends ScreenAdapter {
                     return true;
                 }
 
+                if (signOutButton.contains(x, y)) {
+                    if (game.isBackendConnected()) {
+                        startTransition(game::signOut);
+                    }
+                    return true;
+                }
+
                 if (exitButton.contains(x, y)) {
                     exitGame();
                     return true;
@@ -152,6 +168,16 @@ public class MainMenuScreen extends ScreenAdapter {
                 return false;
             }
         });
+    }
+
+    @Override
+    public void resize(int width, int height) {
+        HdpiUtils.glViewport(0, 0, width, height);
+        shape.getProjectionMatrix().setToOrtho2D(0, 0, width, height);
+        shape.updateMatrices();
+        batch.getProjectionMatrix().setToOrtho2D(0, 0, width, height);
+        titleFont.getData().setScale(5f * Math.min(1f, Math.min(width / 640f, height / 720f)));
+        subtitleFont.getData().setScale(Math.min(1.15f, width / 450f));
     }
 
     @Override
@@ -295,12 +321,12 @@ public class MainMenuScreen extends ScreenAdapter {
         float width = Gdx.graphics.getWidth();
         float height = Gdx.graphics.getHeight();
 
-        float buttonWidth = 300;
-        float buttonHeight = 52;
-        float gap = 16;
+        float buttonWidth = Math.min(300, width - 24);
+        float buttonHeight = Math.min(52, height * 0.09f);
+        float gap = Math.min(16, height * 0.018f);
 
         float x = (width - buttonWidth) / 2f;
-        float firstY = height * 0.57f;
+        float firstY = height * 0.55f;
 
         startButton.set(
                 x,
@@ -323,16 +349,19 @@ public class MainMenuScreen extends ScreenAdapter {
                 buttonHeight
         );
 
-        exitButton.set(
+        signOutButton.set(
                 x,
                 firstY - (buttonHeight + gap) * 3,
                 buttonWidth,
                 buttonHeight
         );
 
+        exitButton.set(x, firstY - (buttonHeight + gap) * 4, buttonWidth, buttonHeight);
+
         drawButton(startButton, "START GAME", cyan);
         drawButton(leaderboardButton, "LEADERBOARD", purple);
         drawButton(settingsButton, "SETTINGS", cyan);
+        drawButton(signOutButton, "SIGN OUT", cyan, !game.isBackendConnected());
         drawButton(exitButton, "EXIT", purple);
     }
 
@@ -340,6 +369,15 @@ public class MainMenuScreen extends ScreenAdapter {
             Rectangle button,
             String label,
             Color accent
+    ) {
+        drawButton(button, label, accent, false);
+    }
+
+    private void drawButton(
+            Rectangle button,
+            String label,
+            Color accent,
+            boolean disabled
     ) {
 
         shape.begin(ShapeRenderer.ShapeType.Filled);
@@ -357,7 +395,7 @@ public class MainMenuScreen extends ScreenAdapter {
 
         shape.begin(ShapeRenderer.ShapeType.Line);
 
-        shape.setColor(accent);
+        shape.setColor(disabled ? muted : accent);
 
         shape.rect(
                 button.x,
@@ -370,7 +408,7 @@ public class MainMenuScreen extends ScreenAdapter {
 
         batch.begin();
 
-        buttonFont.setColor(Color.WHITE);
+        buttonFont.setColor(disabled ? muted : Color.WHITE);
 
         layout.setText(buttonFont, label);
 
@@ -393,7 +431,7 @@ public class MainMenuScreen extends ScreenAdapter {
         subtitleFont.setColor(muted);
 
         String footer =
-                "1 START GAME     2 LEADERBOARD     3 SETTINGS     ESC EXIT";
+                "1 PLAY  /  2 SCORES  /  3 SETTINGS  /  4 SIGN OUT  /  ESC EXIT";
 
         layout.setText(subtitleFont, footer);
 
@@ -448,9 +486,7 @@ public class MainMenuScreen extends ScreenAdapter {
     }
 
     private void openLeaderboard() {
-        startTransition(
-                () -> game.setScreen(new LeaderboardScreen(game))
-        );
+        startTransition(game::showLeaderboard);
     }
 
     private void openSettings() {

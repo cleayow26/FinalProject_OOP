@@ -7,11 +7,14 @@ import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.neonpulse.client.NeonPulseGame;
 import com.neonpulse.client.level.LevelData;
+import com.neonpulse.client.model.RunTally;
 import com.neonpulse.client.level.LevelRenderer;
 import com.neonpulse.client.objects.player.Player;
 import com.neonpulse.client.progression.ProgressionManager;
@@ -28,6 +31,8 @@ import com.neonpulse.game.CollisionDetector;
 import com.neonpulse.game.GameManager;
 import com.neonpulse.game.RhythmJudge;
 import com.neonpulse.game.ScoreManager;
+
+import java.util.UUID;
 
 public class GameplayScreen extends ScreenAdapter {
 
@@ -187,6 +192,11 @@ public class GameplayScreen extends ScreenAdapter {
                     return true;
                 }
 
+                if (keycode == Input.Keys.ENTER && isGameOver()) {
+                    openResults();
+                    return true;
+                }
+
                 if (keycode == Input.Keys.L
                         && (isPaused() || isCompleted() || isGameOver())) {
                     openLevelSelect();
@@ -267,6 +277,14 @@ public class GameplayScreen extends ScreenAdapter {
                     return true;
                 }
 
+                if (isGameOver() && !resultsOpened
+                        && insideButton(x, y, buttonX,
+                        screenHeight / 2f + 22f,
+                        BUTTON_WIDTH, BUTTON_HEIGHT)) {
+                    openResults();
+                    return true;
+                }
+
                 if (isPaused()) {
 
                     if (insideButton(x, y, buttonX,
@@ -310,6 +328,14 @@ public class GameplayScreen extends ScreenAdapter {
                 return false;
             }
         });
+    }
+
+    @Override
+    public void resize(int width, int height) {
+        HdpiUtils.glViewport(0, 0, width, height);
+        shapes.getProjectionMatrix().setToOrtho2D(0, 0, width, height);
+        shapes.updateMatrices();
+        batch.getProjectionMatrix().setToOrtho2D(0, 0, width, height);
     }
 
     private void togglePause() {
@@ -420,11 +446,15 @@ public class GameplayScreen extends ScreenAdapter {
         if (isGameOver()) {
             drawOverlay();
             drawText(
-                    "GAME OVER - R: RESTART | L: STAGE SELECT | M: MENU",
-                    screenHeight / 2f,
+                    "GAME OVER - ENTER: SAVE SCORE | R: RESTART"
+                            + " | L: STAGE SELECT | M: MENU",
+                    screenHeight / 2f + 100f,
                     Color.RED,
                     1.15f
             );
+            drawButton("SAVE SCORE", screenWidth / 2f - BUTTON_WIDTH / 2f,
+                    screenHeight / 2f + 22f,
+                    BUTTON_WIDTH, BUTTON_HEIGHT, Color.CYAN);
         }
 
         if (isPaused()) {
@@ -780,7 +810,21 @@ public class GameplayScreen extends ScreenAdapter {
             return;
         }
         resultsOpened = true;
+        long durationMs = Math.max(1L, Math.round(songClock.getEffectiveSongTime() * 1000f));
         songClock.stop();
+
+        if (game instanceof NeonPulseGame app) {
+            RunTally tally = new RunTally(
+                    UUID.randomUUID().toString(),
+                    levelData.getConfig().getId(),
+                    scoreManager.getPerfectCount(),
+                    scoreManager.getGoodCount(),
+                    scoreManager.getMissCount(),
+                    durationMs,
+                    isCompleted());
+            app.showResult(tally, isCompleted(), levelIndex, judgementEngine.getStrategy());
+            return;
+        }
 
         float accuracy = (float) Math.max(0f,
                 Math.min(100f, scoreManager.getAccuracy()));
@@ -811,7 +855,11 @@ public class GameplayScreen extends ScreenAdapter {
 
     private void returnToMenu() {
         songClock.stop();
-        game.setScreen(new MainMenuScreen(game));
+        if (game instanceof NeonPulseGame app) {
+            app.showMenu();
+        } else {
+            game.setScreen(new MainMenuScreen(game));
+        }
         dispose();
     }
 
