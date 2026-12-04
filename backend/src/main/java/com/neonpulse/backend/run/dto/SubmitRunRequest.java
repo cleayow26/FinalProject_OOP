@@ -7,6 +7,7 @@ import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
 public record SubmitRunRequest(
+        @NotBlank @Size(max = 32) String displayName,
         @NotBlank @Size(max = 100) String clientRunId,
         @Size(max = 100) String level,
         @PositiveOrZero @Max(10000) int perfect,

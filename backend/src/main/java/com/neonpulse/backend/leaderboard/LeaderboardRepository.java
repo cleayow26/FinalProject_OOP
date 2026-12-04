@@ -9,13 +9,12 @@ import org.springframework.stereotype.Repository;
 public class LeaderboardRepository {
 
     private static final String SELECT = "SELECT RANK() OVER (ORDER BY r.score DESC) AS rank_value, "
-            + "u.username, r.score, r.submitted_at "
-            + "FROM runs r JOIN users u ON u.id = r.user_id "
-            + "ORDER BY rank_value, r.submitted_at ASC LIMIT ?";
+            + "r.display_name, r.score, r.submitted_at "
+            + "FROM runs r ORDER BY rank_value, r.submitted_at ASC LIMIT ?";
 
     private static final RowMapper<LeaderboardEntry> MAPPER = (rs, rowNum) -> new LeaderboardEntry(
             rs.getLong("rank_value"),
-            rs.getString("username"),
+            rs.getString("display_name"),
             rs.getInt("score"),
             rs.getTimestamp("submitted_at").toInstant());
 

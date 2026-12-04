@@ -6,26 +6,14 @@ config:
 classDiagram
     direction LR
 
-    namespace Auth {
-        class AuthController {
-            +login(LoginRequest request) AuthResponse
-        }
-        class MeController {
-            +me(Authentication authentication) Map~String,String~
-        }
-        class AuthService {
-            +login(LoginRequest request) AuthResponse
-        }
-    }
-
     namespace Runs {
         class RunController {
-            +submit(Authentication authentication, SubmitRunRequest request) ResponseEntity~RunResultResponse~
-            +myRuns(Authentication authentication) List~RunResultResponse~
+            +submit(SubmitRunRequest request) ResponseEntity~RunResultResponse~
+            +allRuns() List~RunResultResponse~
         }
         class RunService {
-            +submit(String username, SubmitRunRequest request) SubmissionResult
-            +findMyRuns(String username) List~RunResultResponse~
+            +submit(String displayName, SubmitRunRequest request) SubmissionResult
+            +findAll() List~RunResultResponse~
         }
         class SubmissionResult["RunService.SubmissionResult"] {
             <<record>>
@@ -47,28 +35,18 @@ classDiagram
         class LeaderboardEntry {
             <<record>>
             long rank
-            String username
+            String displayName
             int score
             Instant submittedAt
         }
     }
 
     namespace Persistence {
-        class UserRepository {
-            +findByUsername(String username) Optional~User~
-        }
-        class User {
-            <<record>>
-            Long id
-            String username
-            String passwordHash
-            Instant createdAt
-        }
         class RunRepository {
             +findLevelIdByName(String name) Optional~Long~
-            +insert(Long userId, String levelName, SubmitRunRequest request, int score) RunResultResponse
-            +findByUserAndClientRunId(Long userId, String clientRunId) Optional~RunResultResponse~
-            +findAllByUser(Long userId) List~RunResultResponse~
+            +insert(String displayName, String levelName, SubmitRunRequest request, int score) RunResultResponse
+            +findByDisplayNameAndClientRunId(String displayName, String clientRunId) Optional~RunResultResponse~
+            +findAllOrdered() List~RunResultResponse~
         }
         class LeaderboardRepository {
             +findTop(int limit) List~LeaderboardEntry~
@@ -76,32 +54,15 @@ classDiagram
     }
 
     namespace Security {
-        class JwtService {
-            +issueToken(String username) String
-            +parseUsername(String token) String
-        }
-        class JwtAuthFilter {
-            #doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) void
-        }
         class SecurityConfig {
             ~securityFilterChain(HttpSecurity http) SecurityFilterChain
-            ~passwordEncoder() PasswordEncoder
         }
     }
 
     namespace Contracts {
-        class LoginRequest {
-            <<record>>
-            String username
-            String password
-        }
-        class AuthResponse {
-            <<record>>
-            String token
-            String username
-        }
         class SubmitRunRequest {
             <<record>>
+            String displayName
             String clientRunId
             String level
             int perfect
@@ -113,6 +74,7 @@ classDiagram
         class RunResultResponse {
             <<record>>
             Long id
+            String displayName
             String clientRunId
             String level
             int perfect
@@ -127,25 +89,10 @@ classDiagram
 
     namespace Framework {
         class JdbcTemplate
-        class OncePerRequestFilter
-        class PasswordEncoder {
-            <<interface>>
-        }
-        class BCryptPasswordEncoder
     }
-
-    AuthController --> AuthService
-    AuthService --> UserRepository
-    AuthService --> JwtService
-    AuthService --> PasswordEncoder
-    AuthService ..> LoginRequest
-    AuthService ..> AuthResponse
-    UserRepository ..> User
-    UserRepository --> JdbcTemplate
 
     RunController --> RunService
     RunService --> RunRepository
-    RunService --> UserRepository
     RunService ..> ScorePolicy : compute
     RunService ..> SubmissionResult : returns
     SubmissionResult --> RunResultResponse
@@ -158,16 +105,8 @@ classDiagram
     LeaderboardRepository ..> LeaderboardEntry
     LeaderboardRepository --> JdbcTemplate
 
-    OncePerRequestFilter <|-- JwtAuthFilter
-    PasswordEncoder <|.. BCryptPasswordEncoder
-    JwtAuthFilter --> JwtService
-    SecurityConfig --> JwtService
-    SecurityConfig ..> JwtAuthFilter : creates
-    SecurityConfig ..> BCryptPasswordEncoder : creates
-
-    note for AuthController "HTTP POST /api/auth/login."
-    note for MeController "HTTP GET /api/me. Reads the authenticated principal."
-    note for RunController "HTTP POST /api/runs and GET /api/runs/me."
-    note for LeaderboardController "HTTP GET /api/leaderboard."
-    note for SecurityConfig "Installs JwtAuthFilter. Authentication and health routes are public; other routes require authentication."
-    note for User "Record components are shown without generated accessors. Constructors, validation annotations, exception handling, and utility framework types are omitted."
+    note for RunController "HTTP POST /api/runs stores a run. HTTP GET /api/runs lists all runs."
+    note for LeaderboardController "HTTP GET /api/leaderboard ranks runs by score."
+    note for SecurityConfig "All routes are open. The backend does not use sessions."
+    note for RunRepository "A display name and a client run id together identify one run."
+    note for SubmitRunRequest "Record components are shown without generated accessors. Constructors, validation annotations, exception handling, and utility framework types are omitted."

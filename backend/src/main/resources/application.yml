@@ -11,10 +11,6 @@ spring:
   flyway:
     enabled: true
 
-jwt:
-  secret: ${JWT_SECRET:?set JWT_SECRET}
-  ttl-minutes: 1440
-
 management:
   endpoints:
     web:

@@ -1,10 +1,3 @@
-CREATE TABLE users (
-    id BIGSERIAL PRIMARY KEY,
-    username VARCHAR(50) UNIQUE NOT NULL,
-    password_hash VARCHAR(100) NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
 CREATE TABLE levels (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(100) UNIQUE NOT NULL
@@ -12,7 +5,7 @@ CREATE TABLE levels (
 
 CREATE TABLE runs (
     id BIGSERIAL PRIMARY KEY,
-    user_id BIGINT NOT NULL REFERENCES users(id),
+    display_name VARCHAR(32) NOT NULL,
     level_id BIGINT NOT NULL REFERENCES levels(id),
     client_run_id VARCHAR(100) NOT NULL,
     perfect INT NOT NULL CHECK (perfect >= 0),
@@ -22,7 +15,7 @@ CREATE TABLE runs (
     completed BOOLEAN NOT NULL,
     score INT NOT NULL,
     submitted_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CONSTRAINT uq_run_client UNIQUE (user_id, client_run_id)
+    CONSTRAINT uq_run_client UNIQUE (display_name, client_run_id)
 );
 
 INSERT INTO levels (name) VALUES ('neon-pulse-level-1');

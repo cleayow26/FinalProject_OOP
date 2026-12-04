@@ -4,6 +4,7 @@ import java.time.Instant;
 
 public record RunResultResponse(
         Long id,
+        String displayName,
         String clientRunId,
         String level,
         int perfect,

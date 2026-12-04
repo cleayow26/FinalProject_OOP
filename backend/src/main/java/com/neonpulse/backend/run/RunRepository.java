@@ -14,12 +14,13 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class RunRepository {
 
-    private static final String SELECT = "SELECT r.id, r.client_run_id, l.name AS level, r.perfect, r.good, r.miss, "
-            + "r.duration_ms, r.completed, r.score, r.submitted_at "
+    private static final String SELECT = "SELECT r.id, r.display_name, r.client_run_id, l.name AS level, "
+            + "r.perfect, r.good, r.miss, r.duration_ms, r.completed, r.score, r.submitted_at "
             + "FROM runs r JOIN levels l ON l.id = r.level_id";
 
     private static final RowMapper<RunResultResponse> MAPPER = (rs, rowNum) -> new RunResultResponse(
             rs.getLong("id"),
+            rs.getString("display_name"),
             rs.getString("client_run_id"),
             rs.getString("level"),
             rs.getInt("perfect"),
@@ -43,16 +44,16 @@ public class RunRepository {
                 .findFirst();
     }
 
-    public RunResultResponse insert(Long userId, String levelName, SubmitRunRequest request, int score) {
+    public RunResultResponse insert(String displayName, String levelName, SubmitRunRequest request, int score) {
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(
                 connection -> {
                     PreparedStatement statement = connection.prepareStatement(
-                            "INSERT INTO runs (user_id, level_id, client_run_id, perfect, good, miss, "
+                            "INSERT INTO runs (display_name, level_id, client_run_id, perfect, good, miss, "
                                     + "duration_ms, completed, score) "
                                     + "VALUES (?, (SELECT id FROM levels WHERE name = ?), ?, ?, ?, ?, ?, ?, ?)",
                             new String[] {"id"});
-                    statement.setLong(1, userId);
+                    statement.setString(1, displayName);
                     statement.setString(2, levelName);
                     statement.setString(3, request.clientRunId());
                     statement.setInt(4, request.perfect());
@@ -68,15 +69,14 @@ public class RunRepository {
                 SELECT + " WHERE r.id = ?", MAPPER, keyHolder.getKey().longValue());
     }
 
-    public Optional<RunResultResponse> findByUserAndClientRunId(Long userId, String clientRunId) {
+    public Optional<RunResultResponse> findByDisplayNameAndClientRunId(String displayName, String clientRunId) {
         return jdbcTemplate
-                .query(SELECT + " WHERE r.user_id = ? AND r.client_run_id = ?", MAPPER, userId, clientRunId)
+                .query(SELECT + " WHERE r.display_name = ? AND r.client_run_id = ?", MAPPER, displayName, clientRunId)
                 .stream()
                 .findFirst();
     }
 
-    public List<RunResultResponse> findAllByUser(Long userId) {
-        return jdbcTemplate.query(
-                SELECT + " WHERE r.user_id = ? ORDER BY r.submitted_at DESC, r.id DESC", MAPPER, userId);
+    public List<RunResultResponse> findAllOrdered() {
+        return jdbcTemplate.query(SELECT + " ORDER BY r.submitted_at DESC, r.id DESC", MAPPER);
     }
 }

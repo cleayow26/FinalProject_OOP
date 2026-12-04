@@ -1,7 +1,5 @@
 package com.neonpulse.backend.common;
 
-import com.neonpulse.backend.auth.InvalidCredentialsException;
-import com.neonpulse.backend.security.InvalidTokenException;
 import jakarta.validation.ConstraintViolationException;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -28,12 +26,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DuplicateKeyException.class)
     ResponseEntity<ApiError> handleDuplicateKey(DuplicateKeyException ex) {
-        return error(HttpStatus.CONFLICT, "Username already exists", null);
-    }
-
-    @ExceptionHandler({InvalidCredentialsException.class, InvalidTokenException.class})
-    ResponseEntity<ApiError> handleUnauthorized(ApiException ex) {
-        return error(HttpStatus.UNAUTHORIZED, ex.getMessage(), null);
+        return error(HttpStatus.CONFLICT, "Duplicate key", null);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

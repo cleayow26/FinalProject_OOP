@@ -6,7 +6,6 @@ import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -24,15 +23,14 @@ public class RunController {
     }
 
     @PostMapping
-    public ResponseEntity<RunResultResponse> submit(
-            Authentication authentication, @Valid @RequestBody SubmitRunRequest request) {
-        RunService.SubmissionResult result = runService.submit(authentication.getName(), request);
+    public ResponseEntity<RunResultResponse> submit(@Valid @RequestBody SubmitRunRequest request) {
+        RunService.SubmissionResult result = runService.submit(request.displayName(), request);
         return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
                 .body(result.response());
     }
 
-    @GetMapping("/me")
-    public List<RunResultResponse> myRuns(Authentication authentication) {
-        return runService.findMyRuns(authentication.getName());
+    @GetMapping
+    public List<RunResultResponse> allRuns() {
+        return runService.findAll();
     }
 }
