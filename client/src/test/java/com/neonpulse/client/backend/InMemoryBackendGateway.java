@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
-public class InMemoryBackendGateway implements BackendGateway {
+public class InMemoryBackendGateway implements AuthGateway, ScoreGateway {
     private static final String SUBMITTED_AT = "2026-11-16T12:00:00Z";
 
     private final Map<String, String> passwords = new ConcurrentHashMap<>();

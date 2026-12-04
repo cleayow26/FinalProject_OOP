@@ -17,7 +17,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
-public class HttpBackendAdapter implements BackendGateway {
+public class HttpBackendAdapter implements AuthGateway, ScoreGateway {
     private static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(5);
     private static final Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofSeconds(10);
     private static final String MALFORMED_RESPONSE = "Malformed response";

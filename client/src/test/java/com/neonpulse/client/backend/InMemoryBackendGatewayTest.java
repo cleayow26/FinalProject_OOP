@@ -23,7 +23,7 @@ class InMemoryBackendGatewayTest {
 
     @Test
     void replayReturnsIdenticalResult() {
-        BackendGateway gateway = new InMemoryBackendGateway();
+        InMemoryBackendGateway gateway = new InMemoryBackendGateway();
         PlayerAccount account = gateway.register("player_one", "example-password");
         RunTally tally = tally("run-0001");
 
@@ -35,7 +35,7 @@ class InMemoryBackendGatewayTest {
 
     @Test
     void crossAccountSameClientRunIdCreatesTwoRuns() {
-        BackendGateway gateway = new InMemoryBackendGateway();
+        InMemoryBackendGateway gateway = new InMemoryBackendGateway();
         PlayerAccount firstAccount = gateway.register("player_one", "example-password");
         PlayerAccount secondAccount = gateway.register("player_two", "another-password");
         RunTally tally = tally("run-0001");
@@ -52,7 +52,7 @@ class InMemoryBackendGatewayTest {
 
     @Test
     void leaderboardOrdersEqualScoresDeterministically() {
-        BackendGateway gateway = new InMemoryBackendGateway();
+        InMemoryBackendGateway gateway = new InMemoryBackendGateway();
         PlayerAccount secondAccount = gateway.register("player_two", "another-password");
         PlayerAccount firstAccount = gateway.register("player_one", "example-password");
         gateway.submitRun(secondAccount, tally("run-0002"));
@@ -68,7 +68,7 @@ class InMemoryBackendGatewayTest {
 
     @Test
     void scoreFormulaForThreeTwoOneCompletedIsNineHundred() {
-        BackendGateway gateway = new InMemoryBackendGateway();
+        InMemoryBackendGateway gateway = new InMemoryBackendGateway();
         PlayerAccount account = gateway.register("player_one", "example-password");
 
         RunResult result = gateway.submitRun(account, tally("run-0001"));
@@ -78,7 +78,7 @@ class InMemoryBackendGatewayTest {
 
     @Test
     void invalidCredentialsAndInvalidTallyRaiseInvalid() {
-        BackendGateway gateway = new InMemoryBackendGateway();
+        InMemoryBackendGateway gateway = new InMemoryBackendGateway();
         PlayerAccount account = gateway.register("player_one", "example-password");
 
         BackendException blankCredentials = assertThrows(
@@ -94,7 +94,7 @@ class InMemoryBackendGatewayTest {
 
     @Test
     void wrongPasswordRaisesUnauthorized() {
-        BackendGateway gateway = new InMemoryBackendGateway();
+        AuthGateway gateway = new InMemoryBackendGateway();
         gateway.register("player_one", "example-password");
 
         BackendException error = assertThrows(
@@ -106,7 +106,7 @@ class InMemoryBackendGatewayTest {
 
     @Test
     void submitWithUnregisteredAccountRaisesUnauthorized() {
-        BackendGateway gateway = new InMemoryBackendGateway();
+        ScoreGateway gateway = new InMemoryBackendGateway();
         PlayerAccount unknown = new PlayerAccount("ghost", "token-ghost");
 
         BackendException error = assertThrows(

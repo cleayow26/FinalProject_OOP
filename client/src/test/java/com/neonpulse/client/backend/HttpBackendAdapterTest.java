@@ -90,7 +90,7 @@ class HttpBackendAdapterTest {
             send(exchange, 201, RUN_JSON);
         });
         tokens.saveToken("store-token");
-        BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
+        ScoreGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
 
         RunResult result = gateway.submitRun(
                 new PlayerAccount("player_one", "account-token"),
@@ -120,7 +120,7 @@ class HttpBackendAdapterTest {
             send(exchange, 201, RUN_JSON);
         });
         tokens.saveToken("store-token");
-        BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
+        ScoreGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
 
         gateway.submitRun(new PlayerAccount("player_one", "  "), tally("run-0001"));
 
@@ -130,7 +130,7 @@ class HttpBackendAdapterTest {
     @Test
     void submitAccepts200Response() {
         routes.put("/api/runs", exchange -> send(exchange, 200, RUN_JSON));
-        BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
+        ScoreGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
 
         RunResult result = gateway.submitRun(new PlayerAccount("player_one", "account-token"), tally("run-0001"));
 
@@ -144,7 +144,7 @@ class HttpBackendAdapterTest {
             body.set(readBody(exchange));
             send(exchange, 201, RUN_JSON);
         });
-        BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
+        ScoreGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
 
         gateway.submitRun(new PlayerAccount("player_one", "account-token"),
                 new RunTally("run-0001", "   ", 3, 2, 1, 60_000L, true));
@@ -158,7 +158,7 @@ class HttpBackendAdapterTest {
     void registerSavesTokenFromResponse() {
         routes.put("/api/auth/register", exchange ->
                 send(exchange, 201, "{\"token\":\"saved-token\",\"username\":\"player_one\"}"));
-        BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
+        AuthGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
 
         PlayerAccount account = gateway.register("player_one", "example-password");
 
@@ -171,7 +171,7 @@ class HttpBackendAdapterTest {
     void loginSavesTokenFromResponse() {
         routes.put("/api/auth/login", exchange ->
                 send(exchange, 200, "{\"token\":\"login-token\",\"username\":\"player_one\"}"));
-        BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
+        AuthGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
 
         PlayerAccount account = gateway.login("player_one", "example-password");
 
@@ -192,7 +192,7 @@ class HttpBackendAdapterTest {
             send(exchange, 200, "{\"token\":\"login-token\",\"username\":\"player_one\"}");
         });
         tokens.saveToken("stored-token");
-        BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
+        AuthGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
 
         gateway.register("player_one", "example-password");
         gateway.login("player_one", "example-password");
@@ -208,7 +208,7 @@ class HttpBackendAdapterTest {
             body.set(readBody(exchange));
             send(exchange, 201, "{\"token\":\"saved-token\",\"username\":\"player_one\"}");
         });
-        BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
+        AuthGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
         String username = "player\"one";
 
         gateway.register(username, "example-password");
@@ -225,7 +225,7 @@ class HttpBackendAdapterTest {
             send(exchange, 200, "[]");
         });
         tokens.saveToken("stored-token");
-        BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
+        ScoreGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
 
         gateway.getLeaderboard(10);
 
@@ -235,7 +235,7 @@ class HttpBackendAdapterTest {
     @Test
     void leaderboardParsesRows() {
         routes.put("/api/leaderboard", exchange -> send(exchange, 200, LEADERBOARD_JSON));
-        BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
+        ScoreGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
 
         List<LeaderboardRow> rows = gateway.getLeaderboard(10);
 
@@ -251,7 +251,7 @@ class HttpBackendAdapterTest {
             requests.incrementAndGet();
             send(exchange, 200, "[]");
         });
-        BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
+        ScoreGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
 
         BackendException tooSmall = assertThrows(BackendException.class, () -> gateway.getLeaderboard(0));
         BackendException tooLarge = assertThrows(BackendException.class, () -> gateway.getLeaderboard(101));
@@ -266,7 +266,7 @@ class HttpBackendAdapterTest {
         routes.put("/api/auth/login", exchange ->
                 send(exchange, 401, "{\"timestamp\":\"2026-11-16T12:00:00Z\",\"status\":401,"
                         + "\"error\":\"Unauthorized\",\"message\":\"Bad credentials\"}"));
-        BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
+        AuthGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
 
         BackendException error = assertThrows(
                 BackendException.class,
@@ -283,7 +283,7 @@ class HttpBackendAdapterTest {
         routes.put("/api/auth/register", exchange ->
                 send(exchange, 409, "{\"status\":409,\"error\":\"Conflict\","
                         + "\"message\":\"Username already exists\"}"));
-        BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
+        AuthGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
 
         BackendException error = assertThrows(
                 BackendException.class,
@@ -298,7 +298,7 @@ class HttpBackendAdapterTest {
         routes.put("/api/auth/register", exchange ->
                 send(exchange, 400, "{\"status\":400,\"message\":\"Validation failed\","
                         + "\"fieldErrors\":{\"username\":\"must not be blank\"}}"));
-        BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
+        AuthGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
 
         BackendException error = assertThrows(
                 BackendException.class,
@@ -312,7 +312,7 @@ class HttpBackendAdapterTest {
     void serverErrorMapsToServer() {
         routes.put("/api/auth/register", exchange ->
                 send(exchange, 503, "{\"status\":503,\"message\":\"Service unavailable\"}"));
-        BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
+        AuthGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
 
         BackendException error = assertThrows(
                 BackendException.class,
@@ -325,7 +325,7 @@ class HttpBackendAdapterTest {
     @Test
     void unexpectedRedirectMapsToTransport() {
         routes.put("/api/auth/register", exchange -> send(exchange, 302, ""));
-        BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
+        AuthGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
 
         BackendException error = assertThrows(
                 BackendException.class,
@@ -340,7 +340,7 @@ class HttpBackendAdapterTest {
         try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
             port = socket.getLocalPort();
         }
-        BackendGateway gateway = new HttpBackendAdapter("http://127.0.0.1:" + port, tokens);
+        ScoreGateway gateway = new HttpBackendAdapter("http://127.0.0.1:" + port, tokens);
 
         BackendException error = assertThrows(
                 BackendException.class,
@@ -352,7 +352,7 @@ class HttpBackendAdapterTest {
     @Test
     void malformedSuccessBodyMapsToInvalid() {
         routes.put("/api/leaderboard", exchange -> send(exchange, 200, "{\"rank\":"));
-        BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
+        ScoreGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
 
         BackendException error = assertThrows(
                 BackendException.class,
@@ -364,7 +364,7 @@ class HttpBackendAdapterTest {
     @Test
     void missingFieldInSuccessBodyMapsToInvalid() {
         routes.put("/api/runs", exchange -> send(exchange, 201, RUN_JSON_MISSING_SCORE));
-        BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
+        ScoreGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
 
         BackendException error = assertThrows(
                 BackendException.class,
