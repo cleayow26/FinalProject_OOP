@@ -7,10 +7,13 @@ classDiagram
     direction LR
 
     namespace Integration {
-        class BackendGateway {
+        class AuthGateway {
             <<interface>>
             +register(String username, String password) PlayerAccount
             +login(String username, String password) PlayerAccount
+        }
+        class ScoreGateway {
+            <<interface>>
             +submitRun(PlayerAccount account, RunTally tally) RunResult
             +getLeaderboard(int limit) List~LeaderboardRow~
         }
@@ -81,22 +84,39 @@ classDiagram
         class RuntimeException
     }
 
-    BackendGateway <|.. HttpBackendAdapter
-    BackendGateway <|.. InMemoryBackendGateway
+    namespace Local {
+        class SqliteScoreStore {
+            +SqliteScoreStore()
+            +SqliteScoreStore(Path databaseFile)
+        }
+        class DesktopDataPaths {
+            +scoreDatabase() Path
+        }
+    }
+
+    AuthGateway <|.. HttpBackendAdapter
+    ScoreGateway <|.. HttpBackendAdapter
+    AuthGateway <|.. InMemoryBackendGateway
+    ScoreGateway <|.. InMemoryBackendGateway
+    ScoreGateway <|.. SqliteScoreStore
+    SqliteScoreStore --> DesktopDataPaths : resolves the database path
     TokenStore <|.. InMemoryTokenStore
     RuntimeException <|-- BackendException
     HttpBackendAdapter --> TokenStore
     HttpBackendAdapter --> HttpClient
-    BackendGateway ..> PlayerAccount : returns and accepts
-    BackendGateway ..> RunTally : accepts
-    BackendGateway ..> RunResult : returns
-    BackendGateway ..> LeaderboardRow : returns list
+    AuthGateway ..> PlayerAccount : returns
+    ScoreGateway ..> PlayerAccount : accepts
+    ScoreGateway ..> RunTally : accepts
+    ScoreGateway ..> RunResult : returns
+    ScoreGateway ..> LeaderboardRow : returns list
     InMemoryBackendGateway --> PlayerAccount : stores accounts
     InMemoryBackendGateway --> RunResult : stores runs
     HttpBackendAdapter ..> BackendException : throws
     InMemoryBackendGateway ..> BackendException : throws
     BackendException --> Kind
 
-    note for BackendGateway "Implementations provide all four interface operations."
+    note for AuthGateway "Registration and login."
+    note for ScoreGateway "One score seam: submitRun and getLeaderboard. Both remote and local adapters implement it."
+    note for SqliteScoreStore "Local adapter. The injected constructors keep path and clock under test control."
     note for HttpBackendAdapter "HTTP boundary: POST /api/auth/register and /api/auth/login; POST /api/runs; GET /api/leaderboard. No Java dependency on backend classes."
     note for PlayerAccount "Record components are shown without generated accessors."
