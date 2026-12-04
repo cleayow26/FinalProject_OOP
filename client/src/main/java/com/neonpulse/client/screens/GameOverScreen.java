@@ -14,6 +14,8 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
 import com.neonpulse.client.progression.ProgressionManager;
+import com.neonpulse.client.rhythm.JudgementStrategy;
+import com.neonpulse.client.rhythm.StandardJudgementStrategy;
 
 public class GameOverScreen extends ScreenAdapter {
 
@@ -30,6 +32,7 @@ public class GameOverScreen extends ScreenAdapter {
     private final float accuracy;
     private final String grade;
     private final int completedLevelIndex;
+    private final JudgementStrategy strategy;
 
     private ShapeRenderer shapes;
     private SpriteBatch batch;
@@ -83,7 +86,8 @@ public class GameOverScreen extends ScreenAdapter {
             int missCount,
             float accuracy,
             String grade,
-            int completedLevelIndex
+            int completedLevelIndex,
+            JudgementStrategy strategy
     ) {
 
         this.game = game;
@@ -99,6 +103,24 @@ public class GameOverScreen extends ScreenAdapter {
         this.accuracy = MathUtils.clamp(accuracy, 0f, 100f);
         this.grade = grade == null ? "D" : grade;
         this.completedLevelIndex = Math.max(0, Math.min(2, completedLevelIndex));
+        this.strategy = strategy;
+    }
+
+    public GameOverScreen(
+            Game game,
+            int finalScore,
+            int bestCombo,
+            int perfectCount,
+            int greatCount,
+            int goodCount,
+            int missCount,
+            float accuracy,
+            String grade,
+            int completedLevelIndex
+    ) {
+        this(game, finalScore, bestCombo, perfectCount, greatCount,
+                goodCount, missCount, accuracy, grade, completedLevelIndex,
+                new StandardJudgementStrategy());
     }
 
     // Backward-compatible constructor for older calls.
@@ -579,7 +601,8 @@ public class GameOverScreen extends ScreenAdapter {
     private void retryGame() {
 
         startTransition(
-                () -> game.setScreen(new GameplayScreen(game))
+                () -> game.setScreen(
+                        new GameplayScreen(game, completedLevelIndex, strategy))
         );
     }
 

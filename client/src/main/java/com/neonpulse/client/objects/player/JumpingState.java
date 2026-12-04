@@ -4,14 +4,12 @@ public class JumpingState implements PlayerState {
 
     @Override
     public void onEnter(Player player) {
-        player.setVelocityY(Player.JUMP_VELOCITY);
+        player.setVelocityY(player.getJumpVelocity());
     }
 
     @Override
     public void update(Player player, float delta) {
-        // Platforms are one-way, so rising passes through them.
         player.applyGravity(delta);
-
         if (player.getVelocityY() <= 0f) {
             player.changeState(new FallingState());
         }

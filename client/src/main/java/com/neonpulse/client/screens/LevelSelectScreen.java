@@ -15,6 +15,9 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
 import com.neonpulse.client.level.LevelData;
 import com.neonpulse.client.progression.ProgressionManager;
+import com.neonpulse.client.rhythm.JudgementStrategy;
+import com.neonpulse.client.rhythm.StandardJudgementStrategy;
+import com.neonpulse.client.rhythm.StrictJudgementStrategy;
 
 public class LevelSelectScreen extends ScreenAdapter {
 
@@ -77,6 +80,10 @@ public class LevelSelectScreen extends ScreenAdapter {
 
     private final Rectangle playButton = new Rectangle();
     private final Rectangle backButton = new Rectangle();
+    private final Rectangle standardButton = new Rectangle();
+    private final Rectangle strictButton = new Rectangle();
+
+    private boolean strictMode = false;
 
     private int selectedLevel = 0;
 
@@ -133,6 +140,24 @@ public class LevelSelectScreen extends ScreenAdapter {
                     return true;
                 }
 
+                if (keycode == Input.Keys.NUM_1) {
+                    selectedLevel = 0;
+                    return true;
+                }
+
+                if (keycode == Input.Keys.NUM_2) {
+                    selectedLevel = Math.min(1,
+                            ProgressionManager.getMaxUnlockedLevel());
+                    return true;
+                }
+
+                if (keycode == Input.Keys.TAB ||
+                        keycode == Input.Keys.UP ||
+                        keycode == Input.Keys.DOWN) {
+                    strictMode = !strictMode;
+                    return true;
+                }
+
                 if (keycode == Input.Keys.ENTER ||
                         keycode == Input.Keys.SPACE) {
 
@@ -167,6 +192,16 @@ public class LevelSelectScreen extends ScreenAdapter {
                         selectedLevel = i;
                         return true;
                     }
+                }
+
+                if (standardButton.contains(x, y)) {
+                    strictMode = false;
+                    return true;
+                }
+
+                if (strictButton.contains(x, y)) {
+                    strictMode = true;
+                    return true;
                 }
 
                 if (playButton.contains(x, y)) {
@@ -215,7 +250,8 @@ public class LevelSelectScreen extends ScreenAdapter {
             drawTransition(alpha);
 
             if (transitionTimer >= transitionDuration) {
-                game.setScreen(new GameplayScreen(game, selectedLevel));
+                game.setScreen(new GameplayScreen(game, selectedLevel,
+                            createStageLevel(), createStrategy()));
             }
         }
     }
@@ -443,11 +479,12 @@ public class LevelSelectScreen extends ScreenAdapter {
                 height * 0.29f
         );
 
-        LevelData.DifficultyConfig config =
-                LevelData.getDifficulty(selectedLevel);
+        JudgementStrategy strategy = createStrategy();
         smallFont.setColor(muted);
-        String bpmInfo = config.bpm + " BPM  |  " +
-                String.format(java.util.Locale.US, "%.2f", config.goodWindow) +
+        String bpmInfo = Math.round(
+                GameplayScreen.normalizedConfig(selectedLevel).getBpm()) + " BPM  |  " +
+                String.format(java.util.Locale.US, "%.3f",
+                        strategy.getGoodWindowMs() / 1000f) +
                 "s GOOD WINDOW";
         layout.setText(smallFont, bpmInfo);
         smallFont.draw(
@@ -455,6 +492,23 @@ public class LevelSelectScreen extends ScreenAdapter {
                 bpmInfo,
                 centerX - layout.width / 2f,
                 height * 0.245f
+        );
+
+        String ruleSummary = String.format(
+                java.util.Locale.US,
+                "%s: +/-%.0fms PERFECT | +/-%.0fms GOOD | -%d SPAM",
+                strategy.getName(),
+                strategy.getPerfectWindowMs(),
+                strategy.getGoodWindowMs(),
+                strategy.getSpamPenaltyPoints()
+        );
+        layout.setText(smallFont, ruleSummary);
+        smallFont.setColor(muted);
+        smallFont.draw(
+                batch,
+                ruleSummary,
+                centerX - layout.width / 2f,
+                height * 0.215f
         );
 
         batch.end();
@@ -467,11 +521,29 @@ public class LevelSelectScreen extends ScreenAdapter {
 
         float playWidth = 230f;
         float playHeight = 48f;
+        float toggleWidth = Math.min(118f, Math.max(70f, (width - playWidth - 72f) / 2f));
+        float gap = 12f;
+        float rowWidth = toggleWidth * 2f + playWidth + gap * 2f;
+        float rowX = (width - rowWidth) / 2f;
+
+        standardButton.set(
+                rowX,
+                height * 0.13f,
+                toggleWidth,
+                playHeight
+        );
 
         playButton.set(
-                (width - playWidth) / 2f,
+                rowX + toggleWidth + gap,
                 height * 0.13f,
                 playWidth,
+                playHeight
+        );
+
+        strictButton.set(
+                rowX + toggleWidth + gap + playWidth + gap,
+                height * 0.13f,
+                toggleWidth,
                 playHeight
         );
 
@@ -483,10 +555,24 @@ public class LevelSelectScreen extends ScreenAdapter {
         );
 
         drawButton(
+                standardButton,
+                "STANDARD",
+                strictMode ? muted : cyan,
+                !strictMode
+        );
+
+        drawButton(
                 playButton,
                 "PLAY LEVEL",
                 cyan,
                 true
+        );
+
+        drawButton(
+                strictButton,
+                "STRICT",
+                strictMode ? gold : muted,
+                strictMode
         );
 
         drawButton(
@@ -500,7 +586,7 @@ public class LevelSelectScreen extends ScreenAdapter {
 
         smallFont.setColor(muted);
 
-        String instruction = "ARROW KEYS TO SELECT     ENTER TO PLAY";
+        String instruction = "1/2 STAGE     TAB MODE     ARROWS SELECT     ENTER PLAY     ESC BACK";
 
         layout.setText(smallFont, instruction);
 
@@ -590,6 +676,17 @@ public class LevelSelectScreen extends ScreenAdapter {
         shape.end();
 
         Gdx.gl.glDisable(GL20.GL_BLEND);
+    }
+
+    private LevelData createStageLevel() {
+        return LevelData.createStageLevel(
+                GameplayScreen.normalizedConfig(selectedLevel));
+    }
+
+    private JudgementStrategy createStrategy() {
+        return strictMode
+                ? new StrictJudgementStrategy()
+                : new StandardJudgementStrategy();
     }
 
     private void startLevel() {

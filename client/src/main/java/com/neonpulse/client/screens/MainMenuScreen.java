@@ -15,6 +15,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
 import com.neonpulse.client.NeonPulseGame;
+import com.neonpulse.client.level.LevelData;
 
 public class MainMenuScreen extends ScreenAdapter {
 
@@ -52,6 +53,7 @@ public class MainMenuScreen extends ScreenAdapter {
     private boolean disposed = false;
 
     private float transitionTimer = 0f;
+    private float time = 0f;
 
     private Runnable transitionAction;
 
@@ -155,6 +157,8 @@ public class MainMenuScreen extends ScreenAdapter {
     @Override
     public void render(float delta) {
 
+        time += Math.min(delta, 0.05f);
+
         Gdx.gl.glClearColor(
                 background.r,
                 background.g,
@@ -212,6 +216,17 @@ public class MainMenuScreen extends ScreenAdapter {
             shape.line(0, y, width, y);
         }
 
+        float pulse = 0.5f + 0.5f * (float) Math.sin(time * 2f);
+
+        shape.setColor(
+                cyan.r,
+                cyan.g,
+                cyan.b,
+                0.4f + pulse * 0.6f
+        );
+
+        shape.rectLine(0, LevelData.GROUND_Y, width, LevelData.GROUND_Y, 3);
+
         shape.end();
     }
 
@@ -244,6 +259,19 @@ public class MainMenuScreen extends ScreenAdapter {
                 subtitle,
                 (width - layout.width) / 2f,
                 height * 0.75f
+        );
+
+        String tagline = "JUMP. DODGE. SYNC.";
+
+        layout.setText(subtitleFont, tagline);
+
+        subtitleFont.setColor(cyan);
+
+        subtitleFont.draw(
+                batch,
+                tagline,
+                (width - layout.width) / 2f,
+                height * 0.675f
         );
 
         batch.end();
