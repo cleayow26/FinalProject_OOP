@@ -80,12 +80,24 @@ Returns `200` with `{"username":"player_one"}`.
 
 `clientRunId` is unique per user. Submitting the same `clientRunId` again returns `200` with the original run id and score, and inserts no new row. Generate a fresh `clientRunId` for every new attempt.
 
-## When the client calls the backend
+## Desktop game
 
-1. First launch: register the player, store the token.
-2. Later launches: log in, then call `/api/me` to confirm the stored token.
-3. A run finishes, including retries after a network failure: submit with the same `clientRunId`.
-4. The player opens the history or leaderboard screen: call `/api/runs/me` and `/api/leaderboard`.
+The desktop game shows registration and sign-in when the backend answers
+`GET /actuator/health` at startup. If that check fails, it skips the sign-in
+screen, disables sign out, and saves scores locally under `local-player`.
+`AuthGateway` handles
+registration and login; `HttpBackendAdapter` is its adapter. Set
+`NEONPULSE_BACKEND_URL` to use a server other than `http://localhost:8080`.
+Use HTTPS for a remote server. The game keeps the session token in an
+in-memory `TokenStore` and clears it on sign-out.
+
+`ScoreGateway` is the one score seam: `submitRun(PlayerAccount, RunTally)`
+returns a `RunResult` and `getLeaderboard(int)` returns `LeaderboardRow`
+entries. `SqliteScoreStore` saves runs in `scores.sqlite3` on this device
+under the signed-in username. Set `NEONPULSE_DATA_DIR` to an absolute local
+directory to override the default app data directory. The desktop game does
+not call the online run or leaderboard endpoints; `HttpBackendAdapter` is the
+production implementation of both gateways.
 
 ## Errors
 

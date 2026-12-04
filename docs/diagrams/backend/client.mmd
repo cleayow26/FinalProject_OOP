@@ -25,9 +25,8 @@ classDiagram
             +saveToken(String token) void
             +clear() void
         }
-        class InMemoryTokenStore {
-            -String token
-        }
+        class SessionTokenStore
+        class InMemoryTokenStore
         class BackendException {
             +kind() Kind
         }
@@ -94,12 +93,19 @@ classDiagram
         }
     }
 
+    namespace Desktop {
+        class NeonPulseGame
+        class AccountScreen
+        class ScorePanelScreen
+    }
+
     AuthGateway <|.. HttpBackendAdapter
     ScoreGateway <|.. HttpBackendAdapter
     AuthGateway <|.. InMemoryBackendGateway
     ScoreGateway <|.. InMemoryBackendGateway
     ScoreGateway <|.. SqliteScoreStore
     SqliteScoreStore --> DesktopDataPaths : resolves the database path
+    TokenStore <|.. SessionTokenStore
     TokenStore <|.. InMemoryTokenStore
     RuntimeException <|-- BackendException
     HttpBackendAdapter --> TokenStore
@@ -109,14 +115,20 @@ classDiagram
     ScoreGateway ..> RunTally : accepts
     ScoreGateway ..> RunResult : returns
     ScoreGateway ..> LeaderboardRow : returns list
+    AccountScreen --> AuthGateway : sign-in
+    NeonPulseGame --> AuthGateway : authenticate
+    NeonPulseGame --> ScoreGateway : save score
+    NeonPulseGame --> PlayerAccount : holds the active account
+    ScorePanelScreen --> ScoreGateway : save and leaderboard
     InMemoryBackendGateway --> PlayerAccount : stores accounts
     InMemoryBackendGateway --> RunResult : stores runs
     HttpBackendAdapter ..> BackendException : throws
     InMemoryBackendGateway ..> BackendException : throws
     BackendException --> Kind
 
-    note for AuthGateway "Registration and login."
+    note for AuthGateway "Registration and login. A null gateway skips the sign-in screen."
     note for ScoreGateway "One score seam: submitRun and getLeaderboard. Both remote and local adapters implement it."
     note for SqliteScoreStore "Local adapter. The injected constructors keep path and clock under test control."
-    note for HttpBackendAdapter "HTTP boundary: POST /api/auth/register and /api/auth/login; POST /api/runs; GET /api/leaderboard. No Java dependency on backend classes."
+    note for HttpBackendAdapter "Implements both gateways. HTTP boundary: POST /api/auth/register and /api/auth/login; POST /api/runs; GET /api/leaderboard. No Java dependency on backend classes."
+    note for InMemoryBackendGateway "Test scope only."
     note for PlayerAccount "Record components are shown without generated accessors."

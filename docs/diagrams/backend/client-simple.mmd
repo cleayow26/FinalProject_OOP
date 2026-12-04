@@ -16,21 +16,15 @@ classDiagram
         +submitRun
         +getLeaderboard
     }
-    class HttpBackendAdapter
-    class InMemoryBackendGateway
-    class TokenStore { }
-    class InMemoryTokenStore { }
 
-    class SqliteScoreStore
-    class DesktopDataPaths
+    AccountScreen --> AuthGateway : sign-in
+    NeonPulseGame --> AuthGateway : authenticate
+    NeonPulseGame --> ScoreGateway : save score
+    ScorePanelScreen --> ScoreGateway : save and leaderboard
 
     AuthGateway <|.. HttpBackendAdapter
     ScoreGateway <|.. HttpBackendAdapter
-    AuthGateway <|.. InMemoryBackendGateway
-    ScoreGateway <|.. InMemoryBackendGateway
     ScoreGateway <|.. SqliteScoreStore
-    SqliteScoreStore --> DesktopDataPaths
-    TokenStore <|.. InMemoryTokenStore
-    HttpBackendAdapter --> TokenStore
 
-    note for HttpBackendAdapter "POST /api/auth/register<br>POST /api/auth/login<br>POST /api/runs<br>GET /api/leaderboard"
+    HttpBackendAdapter --> TokenStore
+    SqliteScoreStore --> DesktopDataPaths
