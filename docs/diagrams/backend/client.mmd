@@ -9,13 +9,14 @@ classDiagram
     namespace Integration {
         class BackendGateway {
             <<interface>>
-            +register(String username, String password) PlayerAccount
             +login(String username, String password) PlayerAccount
             +submitRun(PlayerAccount account, RunTally tally) RunResult
             +getLeaderboard(int limit) List~LeaderboardRow~
         }
         class HttpBackendAdapter
-        class InMemoryBackendGateway
+        class InMemoryBackendGateway {
+            +InMemoryBackendGateway(Map~String,String~ passwords)
+        }
         class TokenStore {
             <<interface>>
             +getToken() String
@@ -91,12 +92,12 @@ classDiagram
     BackendGateway ..> RunTally : accepts
     BackendGateway ..> RunResult : returns
     BackendGateway ..> LeaderboardRow : returns list
-    InMemoryBackendGateway --> PlayerAccount : stores accounts
+    InMemoryBackendGateway --> PlayerAccount : returns on login
     InMemoryBackendGateway --> RunResult : stores runs
     HttpBackendAdapter ..> BackendException : throws
     InMemoryBackendGateway ..> BackendException : throws
     BackendException --> Kind
 
-    note for BackendGateway "Implementations provide all four interface operations."
-    note for HttpBackendAdapter "HTTP boundary: POST /api/auth/register and /api/auth/login; POST /api/runs; GET /api/leaderboard. No Java dependency on backend classes."
+    note for BackendGateway "Implementations provide all three interface operations."
+    note for HttpBackendAdapter "HTTP boundary: POST /api/auth/login; POST /api/runs; GET /api/leaderboard. No Java dependency on backend classes."
     note for PlayerAccount "Record components are shown without generated accessors."

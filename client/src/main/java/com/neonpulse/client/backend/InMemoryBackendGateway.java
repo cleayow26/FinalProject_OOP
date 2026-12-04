@@ -15,24 +15,14 @@ import java.util.concurrent.atomic.AtomicLong;
 public class InMemoryBackendGateway implements BackendGateway {
     private static final String SUBMITTED_AT = "2026-11-16T12:00:00Z";
 
-    private final Map<String, String> passwords = new ConcurrentHashMap<>();
-    private final Map<String, PlayerAccount> accounts = new ConcurrentHashMap<>();
+    private final Map<String, String> passwords;
     private final Map<String, RunResult> runsByAccountAndId = new ConcurrentHashMap<>();
     private final Map<Long, String> ownerByRunId = new ConcurrentHashMap<>();
     private final AtomicLong nextRunId = new AtomicLong(1);
     private final Object runsLock = new Object();
 
-    @Override
-    public PlayerAccount register(String username, String password) {
-        if (isBlank(username) || isBlank(password)) {
-            throw new BackendException(BackendException.Kind.INVALID, "Username and password must not be blank");
-        }
-        if (passwords.putIfAbsent(username, password) != null) {
-            throw new BackendException(BackendException.Kind.CONFLICT, "Username already registered");
-        }
-        PlayerAccount account = new PlayerAccount(username, "token-" + username);
-        accounts.put(username, account);
-        return account;
+    public InMemoryBackendGateway(Map<String, String> passwords) {
+        this.passwords = Map.copyOf(passwords);
     }
 
     @Override
@@ -44,13 +34,13 @@ public class InMemoryBackendGateway implements BackendGateway {
         if (stored == null || !stored.equals(password)) {
             throw new BackendException(BackendException.Kind.UNAUTHORIZED, "Invalid username or password");
         }
-        return accounts.get(username);
+        return new PlayerAccount(username, "token-" + username);
     }
 
     @Override
     public RunResult submitRun(PlayerAccount account, RunTally tally) {
         if (account == null || isBlank(account.username()) || isBlank(account.token())
-                || !accounts.containsKey(account.username())) {
+                || !passwords.containsKey(account.username())) {
             throw new BackendException(BackendException.Kind.UNAUTHORIZED, "A valid account is required");
         }
         if (tally == null || isBlank(tally.clientRunId())

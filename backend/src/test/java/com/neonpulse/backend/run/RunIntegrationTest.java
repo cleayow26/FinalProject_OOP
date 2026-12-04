@@ -15,6 +15,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -44,6 +45,9 @@ class RunIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -56,7 +60,7 @@ class RunIntegrationTest {
 
     @Test
     void submitRunReturnsCreatedWithComputedScore() throws Exception {
-        String token = registerAndLogin("run_user", "run-password");
+        String token = seedAndLogin("run_user", "run-password");
 
         mockMvc.perform(post("/api/runs")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
@@ -70,7 +74,7 @@ class RunIntegrationTest {
 
     @Test
     void replayedRunReturnsOriginalResultWithoutInserting() throws Exception {
-        String token = registerAndLogin("replay_user", "replay-password");
+        String token = seedAndLogin("replay_user", "replay-password");
 
         MvcResult first = mockMvc.perform(post("/api/runs")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
@@ -98,7 +102,7 @@ class RunIntegrationTest {
 
     @Test
     void myRunsReturnsTheSubmittedRun() throws Exception {
-        String token = registerAndLogin("history_user", "history-password");
+        String token = seedAndLogin("history_user", "history-password");
         mockMvc.perform(post("/api/runs")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -115,7 +119,7 @@ class RunIntegrationTest {
 
     @Test
     void leaderboardRanksTheOnlyPlayerFirst() throws Exception {
-        String token = registerAndLogin("leader_user", "leader-password");
+        String token = seedAndLogin("leader_user", "leader-password");
         mockMvc.perform(post("/api/runs")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -132,8 +136,8 @@ class RunIntegrationTest {
 
     @Test
     void leaderboardReordersByScore() throws Exception {
-        String lowToken = registerAndLogin("low_user", "low-password");
-        String highToken = registerAndLogin("high_user", "high-password");
+        String lowToken = seedAndLogin("low_user", "low-password");
+        String highToken = seedAndLogin("high_user", "high-password");
         mockMvc.perform(post("/api/runs")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + lowToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -179,7 +183,7 @@ class RunIntegrationTest {
 
     @Test
     void submitWithNegativePerfectReturnsBadRequest() throws Exception {
-        String token = registerAndLogin("invalid_user", "invalid-password");
+        String token = seedAndLogin("invalid_user", "invalid-password");
 
         mockMvc.perform(post("/api/runs")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
@@ -192,7 +196,7 @@ class RunIntegrationTest {
 
     @Test
     void myRunsReturnsNewestSubmissionFirst() throws Exception {
-        String token = registerAndLogin("order_user", "order-password");
+        String token = seedAndLogin("order_user", "order-password");
         mockMvc.perform(post("/api/runs")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -215,8 +219,8 @@ class RunIntegrationTest {
 
     @Test
     void sameClientRunIdIsScopedPerUser() throws Exception {
-        String firstToken = registerAndLogin("scope_a_user", "scope-password");
-        String secondToken = registerAndLogin("scope_b_user", "scope-password");
+        String firstToken = seedAndLogin("scope_a_user", "scope-password");
+        String secondToken = seedAndLogin("scope_b_user", "scope-password");
         String sharedBody = "{\"clientRunId\":\"shared-run-id\",\"perfect\":2,\"good\":0,\"miss\":0,"
                 + "\"durationMs\":1000,\"completed\":false}";
 
@@ -246,8 +250,8 @@ class RunIntegrationTest {
 
     @Test
     void equalScoresShareRankOne() throws Exception {
-        String firstToken = registerAndLogin("tie_a_user", "tie-password");
-        String secondToken = registerAndLogin("tie_b_user", "tie-password");
+        String firstToken = seedAndLogin("tie_a_user", "tie-password");
+        String secondToken = seedAndLogin("tie_b_user", "tie-password");
 
         mockMvc.perform(post("/api/runs")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + firstToken)
@@ -271,7 +275,7 @@ class RunIntegrationTest {
 
     @Test
     void replayWithChangedLevelReturnsOriginalResult() throws Exception {
-        String token = registerAndLogin("replay_level_user", "replay-password");
+        String token = seedAndLogin("replay_level_user", "replay-password");
         mockMvc.perform(post("/api/runs")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -291,7 +295,7 @@ class RunIntegrationTest {
 
     @Test
     void submitWithOverLimitPerfectReturnsBadRequest() throws Exception {
-        String token = registerAndLogin("bound_user", "bound-password");
+        String token = seedAndLogin("bound_user", "bound-password");
 
         mockMvc.perform(post("/api/runs")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
@@ -304,7 +308,7 @@ class RunIntegrationTest {
 
     @Test
     void leaderboardRejectsLimitZero() throws Exception {
-        String token = registerAndLogin("limit_zero_user", "limit-password");
+        String token = seedAndLogin("limit_zero_user", "limit-password");
 
         mockMvc.perform(get("/api/leaderboard?limit=0").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isBadRequest());
@@ -312,7 +316,7 @@ class RunIntegrationTest {
 
     @Test
     void leaderboardRejectsLimitAboveHundred() throws Exception {
-        String token = registerAndLogin("limit_high_user", "limit-password");
+        String token = seedAndLogin("limit_high_user", "limit-password");
 
         mockMvc.perform(get("/api/leaderboard?limit=101").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isBadRequest());
@@ -320,7 +324,7 @@ class RunIntegrationTest {
 
     @Test
     void leaderboardRejectsNonNumericLimit() throws Exception {
-        String token = registerAndLogin("limit_text_user", "limit-password");
+        String token = seedAndLogin("limit_text_user", "limit-password");
 
         mockMvc.perform(get("/api/leaderboard?limit=abc").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isBadRequest());
@@ -328,7 +332,7 @@ class RunIntegrationTest {
 
     @Test
     void submitWithUnknownLevelReturnsNotFound() throws Exception {
-        String token = registerAndLogin("level_user", "level-password");
+        String token = seedAndLogin("level_user", "level-password");
 
         mockMvc.perform(post("/api/runs")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
@@ -338,12 +342,12 @@ class RunIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
-    private String registerAndLogin(String username, String password) throws Exception {
+    private String seedAndLogin(String username, String password) throws Exception {
+        jdbcTemplate.update(
+                "INSERT INTO users (username, password_hash) VALUES (?, ?)",
+                username,
+                passwordEncoder.encode(password));
         String credentials = String.format("{\"username\":\"%s\",\"password\":\"%s\"}", username, password);
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(credentials))
-                .andExpect(status().isCreated());
         MvcResult login = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(credentials))

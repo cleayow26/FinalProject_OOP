@@ -8,14 +8,12 @@ classDiagram
 
     namespace Auth {
         class AuthController {
-            +register(RegisterRequest request) ResponseEntity~AuthResponse~
             +login(LoginRequest request) AuthResponse
         }
         class MeController {
             +me(Authentication authentication) Map~String,String~
         }
         class AuthService {
-            +register(RegisterRequest request) AuthResponse
             +login(LoginRequest request) AuthResponse
         }
     }
@@ -57,9 +55,7 @@ classDiagram
 
     namespace Persistence {
         class UserRepository {
-            +existsByUsername(String username) boolean
             +findByUsername(String username) Optional~User~
-            +insert(String username, String passwordHash) User
         }
         class User {
             <<record>>
@@ -94,11 +90,6 @@ classDiagram
     }
 
     namespace Contracts {
-        class RegisterRequest {
-            <<record>>
-            String username
-            String password
-        }
         class LoginRequest {
             <<record>>
             String username
@@ -147,7 +138,6 @@ classDiagram
     AuthService --> UserRepository
     AuthService --> JwtService
     AuthService --> PasswordEncoder
-    AuthService ..> RegisterRequest
     AuthService ..> LoginRequest
     AuthService ..> AuthResponse
     UserRepository ..> User
@@ -175,7 +165,7 @@ classDiagram
     SecurityConfig ..> JwtAuthFilter : creates
     SecurityConfig ..> BCryptPasswordEncoder : creates
 
-    note for AuthController "HTTP POST /api/auth/register and /api/auth/login."
+    note for AuthController "HTTP POST /api/auth/login."
     note for MeController "HTTP GET /api/me. Reads the authenticated principal."
     note for RunController "HTTP POST /api/runs and GET /api/runs/me."
     note for LeaderboardController "HTTP GET /api/leaderboard."

@@ -1,6 +1,5 @@
 package com.neonpulse.backend.common;
 
-import com.neonpulse.backend.auth.DuplicateUsernameException;
 import com.neonpulse.backend.auth.InvalidCredentialsException;
 import com.neonpulse.backend.security.InvalidTokenException;
 import jakarta.validation.ConstraintViolationException;
@@ -20,16 +19,12 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
-
-    @ExceptionHandler(DuplicateUsernameException.class)
-    ResponseEntity<ApiError> handleDuplicate(DuplicateUsernameException ex) {
-        return error(HttpStatus.CONFLICT, ex.getMessage(), null);
-    }
 
     @ExceptionHandler(DuplicateKeyException.class)
     ResponseEntity<ApiError> handleDuplicateKey(DuplicateKeyException ex) {
@@ -68,6 +63,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MissingServletRequestParameterException.class)
     ResponseEntity<ApiError> handleMissingParameter(MissingServletRequestParameterException ex) {
         return error(HttpStatus.BAD_REQUEST, "Missing request parameter", null);
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    ResponseEntity<ApiError> handleMissingResource(NoResourceFoundException ex) {
+        return error(HttpStatus.NOT_FOUND, "Resource not found", null);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)

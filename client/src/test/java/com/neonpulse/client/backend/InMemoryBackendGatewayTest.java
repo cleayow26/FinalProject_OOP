@@ -7,6 +7,7 @@ import com.neonpulse.client.model.RunTally;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -17,14 +18,18 @@ class InMemoryBackendGatewayTest {
 
     private static final String LEVEL = "neon-pulse-level-1";
 
+    private static BackendGateway seededGateway() {
+        return new InMemoryBackendGateway(Map.of("player_one", "example-password", "player_two", "another-password"));
+    }
+
     private static RunTally tally(String clientRunId) {
         return new RunTally(clientRunId, LEVEL, 3, 2, 1, 60_000L, true);
     }
 
     @Test
     void replayReturnsIdenticalResult() {
-        BackendGateway gateway = new InMemoryBackendGateway();
-        PlayerAccount account = gateway.register("player_one", "example-password");
+        BackendGateway gateway = seededGateway();
+        PlayerAccount account = gateway.login("player_one", "example-password");
         RunTally tally = tally("run-0001");
 
         RunResult first = gateway.submitRun(account, tally);
@@ -35,9 +40,9 @@ class InMemoryBackendGatewayTest {
 
     @Test
     void crossAccountSameClientRunIdCreatesTwoRuns() {
-        BackendGateway gateway = new InMemoryBackendGateway();
-        PlayerAccount firstAccount = gateway.register("player_one", "example-password");
-        PlayerAccount secondAccount = gateway.register("player_two", "another-password");
+        BackendGateway gateway = seededGateway();
+        PlayerAccount firstAccount = gateway.login("player_one", "example-password");
+        PlayerAccount secondAccount = gateway.login("player_two", "another-password");
         RunTally tally = tally("run-0001");
 
         RunResult first = gateway.submitRun(firstAccount, tally);
@@ -52,9 +57,9 @@ class InMemoryBackendGatewayTest {
 
     @Test
     void leaderboardOrdersEqualScoresDeterministically() {
-        BackendGateway gateway = new InMemoryBackendGateway();
-        PlayerAccount secondAccount = gateway.register("player_two", "another-password");
-        PlayerAccount firstAccount = gateway.register("player_one", "example-password");
+        BackendGateway gateway = seededGateway();
+        PlayerAccount secondAccount = gateway.login("player_two", "another-password");
+        PlayerAccount firstAccount = gateway.login("player_one", "example-password");
         gateway.submitRun(secondAccount, tally("run-0002"));
         gateway.submitRun(firstAccount, tally("run-0001"));
 
@@ -68,8 +73,8 @@ class InMemoryBackendGatewayTest {
 
     @Test
     void scoreFormulaForThreeTwoOneCompletedIsNineHundred() {
-        BackendGateway gateway = new InMemoryBackendGateway();
-        PlayerAccount account = gateway.register("player_one", "example-password");
+        BackendGateway gateway = seededGateway();
+        PlayerAccount account = gateway.login("player_one", "example-password");
 
         RunResult result = gateway.submitRun(account, tally("run-0001"));
 
@@ -78,12 +83,12 @@ class InMemoryBackendGatewayTest {
 
     @Test
     void invalidCredentialsAndInvalidTallyRaiseInvalid() {
-        BackendGateway gateway = new InMemoryBackendGateway();
-        PlayerAccount account = gateway.register("player_one", "example-password");
+        BackendGateway gateway = seededGateway();
+        PlayerAccount account = gateway.login("player_one", "example-password");
 
         BackendException blankCredentials = assertThrows(
                 BackendException.class,
-                () -> gateway.register("   ", "example-password"));
+                () -> gateway.login("   ", "example-password"));
         BackendException blankRunId = assertThrows(
                 BackendException.class,
                 () -> gateway.submitRun(account, tally("   ")));
@@ -94,8 +99,7 @@ class InMemoryBackendGatewayTest {
 
     @Test
     void wrongPasswordRaisesUnauthorized() {
-        BackendGateway gateway = new InMemoryBackendGateway();
-        gateway.register("player_one", "example-password");
+        BackendGateway gateway = seededGateway();
 
         BackendException error = assertThrows(
                 BackendException.class,
@@ -105,8 +109,8 @@ class InMemoryBackendGatewayTest {
     }
 
     @Test
-    void submitWithUnregisteredAccountRaisesUnauthorized() {
-        BackendGateway gateway = new InMemoryBackendGateway();
+    void submitWithUnknownAccountRaisesUnauthorized() {
+        BackendGateway gateway = seededGateway();
         PlayerAccount unknown = new PlayerAccount("ghost", "token-ghost");
 
         BackendException error = assertThrows(

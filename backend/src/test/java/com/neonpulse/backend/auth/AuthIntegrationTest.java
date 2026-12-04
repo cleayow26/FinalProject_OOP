@@ -20,6 +20,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -43,6 +45,12 @@ class AuthIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
     @Value("${jwt.secret}")
     private String jwtSecret;
 
@@ -56,38 +64,8 @@ class AuthIntegrationTest {
     }
 
     @Test
-    void registerReturnsCreatedWithNonBlankToken() throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"register_user\",\"password\":\"register-password\"}"))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.username").value("register_user"))
-                .andExpect(jsonPath("$.token").isNotEmpty())
-                .andReturn();
-
-        assertThat(tokenFrom(result)).isNotBlank();
-    }
-
-    @Test
-    void duplicateRegistrationReturnsConflict() throws Exception {
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"dupe_user\",\"password\":\"dupe-password\"}"))
-                .andExpect(status().isCreated());
-
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"dupe_user\",\"password\":\"dupe-password\"}"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.status").value(409));
-    }
-
-    @Test
     void loginWithCorrectPasswordReturnsToken() throws Exception {
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"login_ok_user\",\"password\":\"login-password\"}"))
-                .andExpect(status().isCreated());
+        seedAccount("login_ok_user", "login-password");
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -99,10 +77,7 @@ class AuthIntegrationTest {
 
     @Test
     void loginWithWrongPasswordReturnsUnauthorized() throws Exception {
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"login_bad_user\",\"password\":\"correct-password\"}"))
-                .andExpect(status().isCreated());
+        seedAccount("login_bad_user", "correct-password");
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -118,13 +93,9 @@ class AuthIntegrationTest {
 
     @Test
     void meWithValidTokenReturnsUsername() throws Exception {
-        MvcResult registered = mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"me_user\",\"password\":\"me-password\"}"))
-                .andExpect(status().isCreated())
-                .andReturn();
+        String token = seedAndLogin("me_user", "me-password");
 
-        mockMvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenFrom(registered)))
+        mockMvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("me_user"));
     }
@@ -151,12 +122,7 @@ class AuthIntegrationTest {
 
     @Test
     void meWithTamperedTokenReturnsUnauthorized() throws Exception {
-        MvcResult registered = mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"tamper_user\",\"password\":\"tamper-password\"}"))
-                .andExpect(status().isCreated())
-                .andReturn();
-        String validToken = tokenFrom(registered);
+        String validToken = seedAndLogin("tamper_user", "tamper-password");
         int signatureStart = validToken.lastIndexOf('.') + 1;
         char replacement = validToken.charAt(signatureStart) == 'A' ? 'B' : 'A';
         String tamperedToken =
@@ -165,15 +131,6 @@ class AuthIntegrationTest {
 
         mockMvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + tamperedToken))
                 .andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    void registerWithBlankUsernameReturnsValidationFieldErrors() throws Exception {
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"\",\"password\":\"valid-password\"}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fieldErrors.username").exists());
     }
 
     @Test
@@ -186,7 +143,21 @@ class AuthIntegrationTest {
         mockMvc.perform(get("/actuator/health")).andExpect(status().isOk());
     }
 
-    private String tokenFrom(MvcResult result) throws Exception {
+    private void seedAccount(String username, String password) {
+        jdbcTemplate.update(
+                "INSERT INTO users (username, password_hash) VALUES (?, ?)",
+                username,
+                passwordEncoder.encode(password));
+    }
+
+    private String seedAndLogin(String username, String password) throws Exception {
+        seedAccount(username, password);
+        String credentials = String.format("{\"username\":\"%s\",\"password\":\"%s\"}", username, password);
+        MvcResult result = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(credentials))
+                .andExpect(status().isOk())
+                .andReturn();
         return objectMapper
                 .readTree(result.getResponse().getContentAsString())
                 .get("token")

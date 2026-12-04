@@ -155,19 +155,6 @@ class HttpBackendAdapterTest {
     }
 
     @Test
-    void registerSavesTokenFromResponse() {
-        routes.put("/api/auth/register", exchange ->
-                send(exchange, 201, "{\"token\":\"saved-token\",\"username\":\"player_one\"}"));
-        BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
-
-        PlayerAccount account = gateway.register("player_one", "example-password");
-
-        assertEquals("player_one", account.username());
-        assertEquals("saved-token", account.token());
-        assertEquals("saved-token", tokens.getToken(), "register must persist the returned token");
-    }
-
-    @Test
     void loginSavesTokenFromResponse() {
         routes.put("/api/auth/login", exchange ->
                 send(exchange, 200, "{\"token\":\"login-token\",\"username\":\"player_one\"}"));
@@ -175,18 +162,14 @@ class HttpBackendAdapterTest {
 
         PlayerAccount account = gateway.login("player_one", "example-password");
 
+        assertEquals("player_one", account.username());
         assertEquals("login-token", account.token());
         assertEquals("login-token", tokens.getToken(), "login must persist the returned token");
     }
 
     @Test
-    void authEndpointsSendNoAuthorizationHeader() {
-        AtomicReference<String> registerAuth = new AtomicReference<>();
+    void loginSendsNoAuthorizationHeader() {
         AtomicReference<String> loginAuth = new AtomicReference<>();
-        routes.put("/api/auth/register", exchange -> {
-            registerAuth.set(exchange.getRequestHeaders().getFirst("Authorization"));
-            send(exchange, 201, "{\"token\":\"saved-token\",\"username\":\"player_one\"}");
-        });
         routes.put("/api/auth/login", exchange -> {
             loginAuth.set(exchange.getRequestHeaders().getFirst("Authorization"));
             send(exchange, 200, "{\"token\":\"login-token\",\"username\":\"player_one\"}");
@@ -194,24 +177,22 @@ class HttpBackendAdapterTest {
         tokens.saveToken("stored-token");
         BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
 
-        gateway.register("player_one", "example-password");
         gateway.login("player_one", "example-password");
 
-        assertNull(registerAuth.get(), "register must not send Authorization");
         assertNull(loginAuth.get(), "login must not send Authorization");
     }
 
     @Test
-    void registerEscapesQuotesInUsername() {
+    void loginEscapesQuotesInUsername() {
         AtomicReference<String> body = new AtomicReference<>();
-        routes.put("/api/auth/register", exchange -> {
+        routes.put("/api/auth/login", exchange -> {
             body.set(readBody(exchange));
-            send(exchange, 201, "{\"token\":\"saved-token\",\"username\":\"player_one\"}");
+            send(exchange, 200, "{\"token\":\"saved-token\",\"username\":\"player_one\"}");
         });
         BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
         String username = "player\"one";
 
-        gateway.register(username, "example-password");
+        gateway.login(username, "example-password");
 
         assertEquals(username, new JsonReader().parse(body.get()).getString("username"),
                 "the server must receive valid JSON with the quote preserved");
@@ -279,30 +260,30 @@ class HttpBackendAdapterTest {
     }
 
     @Test
-    void duplicateRegisterMaps409ToConflict() {
-        routes.put("/api/auth/register", exchange ->
+    void submitConflictMaps409ToConflict() {
+        routes.put("/api/runs", exchange ->
                 send(exchange, 409, "{\"status\":409,\"error\":\"Conflict\","
-                        + "\"message\":\"Username already exists\"}"));
+                        + "\"message\":\"Run already exists\"}"));
         BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
 
         BackendException error = assertThrows(
                 BackendException.class,
-                () -> gateway.register("player_one", "example-password"));
+                () -> gateway.submitRun(new PlayerAccount("player_one", "account-token"), tally("run-0001")));
 
         assertEquals(BackendException.Kind.CONFLICT, error.kind());
-        assertTrue(error.getMessage().contains("Username already exists"));
+        assertTrue(error.getMessage().contains("Run already exists"));
     }
 
     @Test
     void badRequestMapsToInvalid() {
-        routes.put("/api/auth/register", exchange ->
+        routes.put("/api/auth/login", exchange ->
                 send(exchange, 400, "{\"status\":400,\"message\":\"Validation failed\","
                         + "\"fieldErrors\":{\"username\":\"must not be blank\"}}"));
         BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
 
         BackendException error = assertThrows(
                 BackendException.class,
-                () -> gateway.register("", "example-password"));
+                () -> gateway.login("", "example-password"));
 
         assertEquals(BackendException.Kind.INVALID, error.kind());
         assertTrue(error.getMessage().contains("must not be blank"));
@@ -310,13 +291,13 @@ class HttpBackendAdapterTest {
 
     @Test
     void serverErrorMapsToServer() {
-        routes.put("/api/auth/register", exchange ->
+        routes.put("/api/auth/login", exchange ->
                 send(exchange, 503, "{\"status\":503,\"message\":\"Service unavailable\"}"));
         BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
 
         BackendException error = assertThrows(
                 BackendException.class,
-                () -> gateway.register("player_one", "example-password"));
+                () -> gateway.login("player_one", "example-password"));
 
         assertEquals(BackendException.Kind.SERVER, error.kind());
         assertTrue(error.getMessage().contains("Service unavailable"));
@@ -324,12 +305,12 @@ class HttpBackendAdapterTest {
 
     @Test
     void unexpectedRedirectMapsToTransport() {
-        routes.put("/api/auth/register", exchange -> send(exchange, 302, ""));
+        routes.put("/api/auth/login", exchange -> send(exchange, 302, ""));
         BackendGateway gateway = new HttpBackendAdapter(baseUrl, tokens);
 
         BackendException error = assertThrows(
                 BackendException.class,
-                () -> gateway.register("player_one", "example-password"));
+                () -> gateway.login("player_one", "example-password"));
 
         assertEquals(BackendException.Kind.TRANSPORT, error.kind());
     }

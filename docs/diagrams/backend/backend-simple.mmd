@@ -39,7 +39,6 @@ classDiagram
     }
 
     namespace Contracts {
-        class RegisterRequest { }
         class LoginRequest { }
         class AuthResponse { }
         class SubmitRunRequest { }
@@ -57,7 +56,6 @@ classDiagram
     AuthService --> UserRepository
     AuthService --> JwtService
     AuthService --> PasswordEncoder
-    AuthService ..> RegisterRequest
     AuthService ..> LoginRequest
     AuthService ..> AuthResponse
     UserRepository ..> User
@@ -85,7 +83,7 @@ classDiagram
     SecurityConfig ..> JwtAuthFilter : creates
     SecurityConfig ..> BCryptPasswordEncoder : creates
 
-    note for AuthController "HTTP POST /api/auth/register and /api/auth/login."
+    note for AuthController "HTTP POST /api/auth/login."
     note for MeController "HTTP GET /api/me. Reads the authenticated principal."
     note for RunController "HTTP POST /api/runs and GET /api/runs/me."
     note for LeaderboardController "HTTP GET /api/leaderboard."

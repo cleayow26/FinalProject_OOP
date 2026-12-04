@@ -39,15 +39,6 @@ public class HttpBackendAdapter implements BackendGateway {
     }
 
     @Override
-    public PlayerAccount register(String username, String password) {
-        String json = requireSuccess(send("/api/auth/register", "POST", authBody(username, password), null), 201);
-        JsonValue body = parseOrInvalid(json);
-        PlayerAccount account = new PlayerAccount(requireString(body, "username"), requireString(body, "token"));
-        tokenStore.saveToken(account.token());
-        return account;
-    }
-
-    @Override
     public PlayerAccount login(String username, String password) {
         String json = requireSuccess(send("/api/auth/login", "POST", authBody(username, password), null), 200);
         JsonValue body = parseOrInvalid(json);
