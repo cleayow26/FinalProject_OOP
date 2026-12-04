@@ -9,9 +9,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-public class LevelData {
+public final class LevelData {
 
     public static final float GROUND_Y = 90f;
+    public static final float LEVEL_LENGTH = 5000f;
     public static final float PLAYER_X = 150f;
     public static final float PLAYER_SIZE = 40f;
     public static final float JUMP_HEIGHT = 130f;
@@ -19,6 +20,45 @@ public class LevelData {
     public static final float PLATFORM_HEIGHT = 15f;
     public static final float SPIKE_WIDTH = 35f;
     public static final float SPIKE_HEIGHT = 55f;
+
+    public static final class DifficultyConfig {
+        public final String levelName;
+        public final String difficulty;
+        public final int bpm;
+        public final float perfectWindow;
+        public final float greatWindow;
+        public final float goodWindow;
+        public final float cameraSpeed;
+
+        private DifficultyConfig(String levelName, String difficulty, int bpm,
+                                 float perfectWindow, float greatWindow,
+                                 float goodWindow, float cameraSpeed) {
+            this.levelName = levelName;
+            this.difficulty = difficulty;
+            this.bpm = bpm;
+            this.perfectWindow = perfectWindow;
+            this.greatWindow = greatWindow;
+            this.goodWindow = goodWindow;
+            this.cameraSpeed = cameraSpeed;
+        }
+
+        public float getBeatInterval() {
+            return 60f / bpm;
+        }
+    }
+
+    private static final DifficultyConfig[] DIFFICULTIES = {
+            new DifficultyConfig("NEON CITY", "EASY", 90, 0.12f, 0.20f, 0.28f, 135f),
+            new DifficultyConfig("CYBER RUSH", "NORMAL", 120, 0.08f, 0.15f, 0.22f, 150f),
+            new DifficultyConfig("PULSE DIMENSION", "HARD", 150, 0.05f, 0.10f, 0.16f, 170f)
+    };
+
+    public static DifficultyConfig getDifficulty(int levelIndex) {
+        if (levelIndex < 0 || levelIndex >= DIFFICULTIES.length) {
+            return DIFFICULTIES[1];
+        }
+        return DIFFICULTIES[levelIndex];
+    }
 
     private static final float SPIKE_INSET_X = 10f;
     private static final float SPIKE_INSET_TOP = 10f;
