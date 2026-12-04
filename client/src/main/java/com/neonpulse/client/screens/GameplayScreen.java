@@ -11,6 +11,11 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.neonpulse.client.objects.player.Player;
+import com.badlogic.gdx.math.Rectangle;
+import com.neonpulse.game.CollisionDetector;
+import com.neonpulse.game.GameManager;
+import com.neonpulse.game.RhythmJudge;
 import com.neonpulse.client.level.LevelData;
 import com.neonpulse.client.level.LevelRenderer;
 import com.neonpulse.client.ui.GameplayHud;
@@ -18,6 +23,8 @@ import com.neonpulse.client.ui.GameplayHud;
 public class GameplayScreen extends ScreenAdapter {
 
     private final Game game;
+    private final GameManager gameManager = new GameManager();
+    private RhythmJudge rhythmJudge;
 
     private ShapeRenderer shapes;
     private SpriteBatch batch;
@@ -26,6 +33,7 @@ public class GameplayScreen extends ScreenAdapter {
 
     private LevelRenderer levelRenderer;
     private GameplayHud hud;
+    private Player player;
 
     private float elapsedTime = 0f;
     private float cameraX = 0f;
@@ -66,6 +74,21 @@ public class GameplayScreen extends ScreenAdapter {
         this.beatInterval = difficulty.getBeatInterval();
     }
 
+    private boolean isGameOver() {
+        return gameManager.getCurrentState()
+                == GameManager.GameState.GAME_OVER;
+    }
+
+    private boolean isPaused() {
+        return gameManager.getCurrentState()
+                == GameManager.GameState.PAUSED;
+    }
+
+    private boolean isCompleted() {
+        return gameManager.getCurrentState()
+                == GameManager.GameState.LEVEL_COMPLETED;
+    }
+
     @Override
     public void show() {
         shapes = new ShapeRenderer();
@@ -76,14 +99,32 @@ public class GameplayScreen extends ScreenAdapter {
 
         levelRenderer = new LevelRenderer(shapes);
         hud = new GameplayHud();
+        player = new Player();
+
+        gameManager.startGame();
+        rhythmJudge = new RhythmJudge(gameManager.getScoreManager());
 
         Gdx.input.setInputProcessor(new InputAdapter() {
 
             @Override
             public boolean keyDown(int keycode) {
 
-                if (keycode == Input.Keys.ESCAPE && !completed) {
-                    paused = !paused;
+                if (keycode == Input.Keys.SPACE
+                        && gameManager.isPlaying()) {
+
+                    player.jump();
+                    rhythmJudge.judge(elapsedTime);
+                    return true;
+                }
+
+                if (keycode == Input.Keys.ESCAPE) {
+
+                    if (gameManager.isPlaying()) {
+                        gameManager.pauseGame();
+                    } else if (isPaused()) {
+                        gameManager.resumeGame();
+                    }
+
                     return true;
                 }
 
@@ -92,7 +133,8 @@ public class GameplayScreen extends ScreenAdapter {
                     return true;
                 }
 
-                if (keycode == Input.Keys.M && paused) {
+                if (keycode == Input.Keys.M
+                        && (isPaused() || isCompleted())) {
                     returnToMenu();
                     return true;
                 }
@@ -119,14 +161,41 @@ public class GameplayScreen extends ScreenAdapter {
                 float width = Gdx.graphics.getWidth();
                 float height = Gdx.graphics.getHeight();
 
-                if (paused) {
+                // Level Complete buttons
+                if (isCompleted()) {
+
+                    if (insideButton(
+                            x, y,
+                            width / 2f - 130,
+                            height / 2f - 65,
+                            260, 55)) {
+
+                        restartLevel();
+                        return true;
+                    }
+
+                    if (insideButton(
+                            x, y,
+                            width / 2f - 130,
+                            height / 2f - 135,
+                            260, 55)) {
+
+                        returnToMenu();
+                        return true;
+                    }
+
+                    return true;
+                }
+
+                // Pause menu buttons
+                if (isPaused()) {
 
                     if (insideButton(
                             x, y,
                             width / 2f - 130,
                             height / 2f + 5,
                             260, 50)) {
-                        paused = false;
+                        gameManager.resumeGame();
                         return true;
                     }
 
@@ -151,16 +220,15 @@ public class GameplayScreen extends ScreenAdapter {
                     return true;
                 }
 
-                if (completed) {
-                    return true;
-                }
-
-                if (insideButton(
+                // Pause button
+                if (gameManager.isPlaying()
+                        && insideButton(
                         x, y,
                         width - 85,
                         height - 65,
                         55, 45)) {
-                    paused = true;
+
+                    gameManager.pauseGame();
                     return true;
                 }
 
@@ -296,23 +364,41 @@ public class GameplayScreen extends ScreenAdapter {
         screenWidth = Gdx.graphics.getWidth();
         screenHeight = Gdx.graphics.getHeight();
 
-        if (!paused && !completed) {
+        if (gameManager.isPlaying()) {
 
             elapsedTime += delta;
             processExpiredBeats();
 
-            float maxCameraX = Math.max(
-                    0f,
-                    LevelData.LEVEL_LENGTH - screenWidth
+            float maxCameraX = Math.max(0f, LevelData.LEVEL_LENGTH - screenWidth);
+            cameraX = Math.min(elapsedTime * difficulty.cameraSpeed, maxCameraX);
+
+            // Update player position and collision
+            player.setX(cameraX + playerX);
+            player.update(delta);
+
+            Rectangle playerHitbox = new Rectangle(
+                    player.getX(),
+                    player.getY(),
+                    player.getWidth(),
+                    player.getHeight()
             );
 
-            cameraX = Math.min(
-                    elapsedTime * difficulty.cameraSpeed,
-                    maxCameraX
-            );
+            // Check falling out of the level
+            if (CollisionDetector.isFallingOut(
+                    playerHitbox, 0f)) {
 
-            if (cameraX >= maxCameraX) {
-                completed = true;
+                gameManager.endGame();
+            }
+
+            // Check if player hits a hazard
+            if (player.isDead()) {
+
+                gameManager.endGame();
+
+            } else if (gameManager.isPlaying()
+                    && cameraX >= maxCameraX) {
+
+                gameManager.completeLevel();
             }
 
             hud.update(delta);
@@ -335,7 +421,18 @@ public class GameplayScreen extends ScreenAdapter {
 
         updateAndDrawHUD();
 
-        if (paused) {
+        if (isGameOver()) {
+            drawOverlay();
+
+            drawText(
+                    "GAME OVER - PRESS R TO RESTART",
+                    screenHeight / 2f,
+                    Color.RED,
+                    1.3f
+            );
+        }
+
+        if (isPaused()) {
             drawPauseMenu();
         }
 
@@ -389,35 +486,7 @@ public class GameplayScreen extends ScreenAdapter {
     private void drawPlayer() {
 
         shapes.begin(ShapeRenderer.ShapeType.Filled);
-
-        shapes.setColor(
-                0.45f,
-                0.1f,
-                0.8f,
-                1f
-        );
-
-        shapes.rect(
-                playerX - 5,
-                LevelData.GROUND_Y - 5,
-                LevelData.PLAYER_SIZE + 10,
-                LevelData.PLAYER_SIZE + 10
-        );
-
-        shapes.setColor(
-                0.8f,
-                0.2f,
-                1f,
-                1f
-        );
-
-        shapes.rect(
-                playerX,
-                LevelData.GROUND_Y,
-                LevelData.PLAYER_SIZE,
-                LevelData.PLAYER_SIZE
-        );
-
+        player.render(shapes, cameraX);
         shapes.end();
     }
 
@@ -632,27 +701,14 @@ public class GameplayScreen extends ScreenAdapter {
 
     private void restartLevel() {
 
+        player.reset();
+
+        gameManager.resetGame();
+        gameManager.startGame();
+        rhythmJudge = new RhythmJudge(gameManager.getScoreManager());
+
         elapsedTime = 0f;
         cameraX = 0f;
-
-        paused = false;
-        completed = false;
-        resultsOpened = false;
-
-        lastJudgedBeat = -1;
-        nextBeatToExpire = 0;
-
-        perfectCount = 0;
-        greatCount = 0;
-        goodCount = 0;
-        missCount = 0;
-
-        bestCombo = 0;
-
-        hud.setProgress(0f);
-        hud.setBeatPhase(0f);
-        hud.setScore(0);
-        hud.setCombo(0);
     }
 
     private void returnToMenu() {
