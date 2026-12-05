@@ -67,6 +67,16 @@ public class GameplayHud {
         layout = new GlyphLayout();
     }
 
+    public void reset() {
+        score = 0;
+        combo = 0;
+        maxCombo = 0;
+        progress = 0f;
+        beatPhase = 0f;
+        judgement = "";
+        judgementTimer = 0f;
+    }
+
     public void setScore(int score) {
         this.score = Math.max(0, score);
     }

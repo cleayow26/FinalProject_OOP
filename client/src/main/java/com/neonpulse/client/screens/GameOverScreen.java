@@ -30,6 +30,7 @@ public class GameOverScreen extends ScreenAdapter {
     private final float accuracy;
     private final String grade;
     private final int completedLevelIndex;
+    private final boolean levelCompleted;
 
     private ShapeRenderer shapes;
     private SpriteBatch batch;
@@ -85,6 +86,23 @@ public class GameOverScreen extends ScreenAdapter {
             String grade,
             int completedLevelIndex
     ) {
+        this(game, finalScore, bestCombo, perfectCount, greatCount,
+                goodCount, missCount, accuracy, grade, completedLevelIndex, true);
+    }
+
+    public GameOverScreen(
+            Game game,
+            int finalScore,
+            int bestCombo,
+            int perfectCount,
+            int greatCount,
+            int goodCount,
+            int missCount,
+            float accuracy,
+            String grade,
+            int completedLevelIndex,
+            boolean levelCompleted
+    ) {
 
         this.game = game;
 
@@ -99,6 +117,7 @@ public class GameOverScreen extends ScreenAdapter {
         this.accuracy = MathUtils.clamp(accuracy, 0f, 100f);
         this.grade = grade == null ? "D" : grade;
         this.completedLevelIndex = Math.max(0, Math.min(2, completedLevelIndex));
+        this.levelCompleted = levelCompleted;
     }
 
     // Backward-compatible constructor for older calls.
@@ -116,8 +135,9 @@ public class GameOverScreen extends ScreenAdapter {
     @Override
     public void show() {
 
-        // Reaching the result screen means this level was completed.
-        ProgressionManager.unlockNextLevel(completedLevelIndex);
+        if (levelCompleted) {
+            ProgressionManager.unlockNextLevel(completedLevelIndex);
+        }
 
         shapes = new ShapeRenderer();
         batch = new SpriteBatch();
@@ -342,7 +362,7 @@ public class GameOverScreen extends ScreenAdapter {
 
         drawCentered(
                 titleFont,
-                "RESULT SUMMARY",
+                levelCompleted ? "LEVEL COMPLETE" : "RUN FAILED",
                 centerX,
                 centerY + 190f
         );
@@ -579,7 +599,7 @@ public class GameOverScreen extends ScreenAdapter {
     private void retryGame() {
 
         startTransition(
-                () -> game.setScreen(new GameplayScreen(game))
+                () -> game.setScreen(new GameplayScreen(game, completedLevelIndex))
         );
     }
 

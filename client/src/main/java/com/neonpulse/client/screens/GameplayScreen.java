@@ -15,7 +15,6 @@ import com.neonpulse.client.objects.player.Player;
 import com.badlogic.gdx.math.Rectangle;
 import com.neonpulse.game.CollisionDetector;
 import com.neonpulse.game.GameManager;
-import com.neonpulse.game.RhythmJudge;
 import com.neonpulse.client.level.LevelData;
 import com.neonpulse.client.level.LevelRenderer;
 import com.neonpulse.client.ui.GameplayHud;
@@ -24,7 +23,6 @@ public class GameplayScreen extends ScreenAdapter {
 
     private final Game game;
     private final GameManager gameManager = new GameManager();
-    private RhythmJudge rhythmJudge;
 
     private ShapeRenderer shapes;
     private SpriteBatch batch;
@@ -38,8 +36,6 @@ public class GameplayScreen extends ScreenAdapter {
     private float elapsedTime = 0f;
     private float cameraX = 0f;
 
-    private boolean paused = false;
-    private boolean completed = false;
     private boolean resultsOpened = false;
     private boolean disposed = false;
 
@@ -102,7 +98,6 @@ public class GameplayScreen extends ScreenAdapter {
         player = new Player();
 
         gameManager.startGame();
-        rhythmJudge = new RhythmJudge(gameManager.getScoreManager());
 
         Gdx.input.setInputProcessor(new InputAdapter() {
 
@@ -113,7 +108,7 @@ public class GameplayScreen extends ScreenAdapter {
                         && gameManager.isPlaying()) {
 
                     player.jump();
-                    rhythmJudge.judge(elapsedTime);
+                    judgeRhythmInput();
                     return true;
                 }
 
@@ -136,12 +131,6 @@ public class GameplayScreen extends ScreenAdapter {
                 if (keycode == Input.Keys.M
                         && (isPaused() || isCompleted())) {
                     returnToMenu();
-                    return true;
-                }
-
-                if (keycode == Input.Keys.SPACE &&
-                        !paused && !completed) {
-                    judgeRhythmInput();
                     return true;
                 }
 
@@ -437,27 +426,8 @@ public class GameplayScreen extends ScreenAdapter {
         }
 
         // Switch screen only after rendering is finished.
-        if (completed && !resultsOpened) {
-
-            resultsOpened = true;
-
-            float accuracy = calculateAccuracy();
-            String grade = calculateGrade(accuracy);
-
-            game.setScreen(
-                    new GameOverScreen(
-                            game,
-                            hud.getScore(),
-                            bestCombo,
-                            perfectCount,
-                            greatCount,
-                            goodCount,
-                            missCount,
-                            accuracy,
-                            grade,
-                            levelIndex
-                    )
-            );
+        if ((isGameOver() || isCompleted()) && !resultsOpened) {
+            openResults(isCompleted());
         }
     }
 
@@ -699,17 +669,51 @@ public class GameplayScreen extends ScreenAdapter {
         batch.end();
     }
 
-    private void restartLevel() {
+    private void openResults(boolean levelCompleted) {
+        resultsOpened = true;
 
+        float accuracy = calculateAccuracy();
+        String grade = calculateGrade(accuracy);
+
+        game.setScreen(
+                new GameOverScreen(
+                        game,
+                        hud.getScore(),
+                        bestCombo,
+                        perfectCount,
+                        greatCount,
+                        goodCount,
+                        missCount,
+                        accuracy,
+                        grade,
+                        levelIndex,
+                        levelCompleted
+                )
+        );
+    }
+
+    private void restartLevel() {
         player.reset();
 
         gameManager.resetGame();
         gameManager.startGame();
-        rhythmJudge = new RhythmJudge(gameManager.getScoreManager());
 
         elapsedTime = 0f;
         cameraX = 0f;
+
+        lastJudgedBeat = -1;
+        nextBeatToExpire = 0;
+
+        perfectCount = 0;
+        greatCount = 0;
+        goodCount = 0;
+        missCount = 0;
+        bestCombo = 0;
+
+        resultsOpened = false;
+        hud.reset();
     }
+
 
     private void returnToMenu() {
         game.setScreen(new MainMenuScreen(game));
