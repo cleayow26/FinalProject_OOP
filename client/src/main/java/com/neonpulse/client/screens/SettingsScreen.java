@@ -105,8 +105,9 @@ public class SettingsScreen extends ScreenAdapter {
                     int button
             ) {
 
-                float x = screenX;
-                float y = Gdx.graphics.getHeight() - screenY;
+                com.badlogic.gdx.math.Vector3 touch = ScreenViewport.unproject(screenX, screenY);
+                float x = touch.x;
+                float y = touch.y;
 
                 if (inside(
                         x, y,
@@ -154,7 +155,8 @@ public class SettingsScreen extends ScreenAdapter {
                     int pointer
             ) {
 
-                float x = screenX;
+                com.badlogic.gdx.math.Vector3 touch = ScreenViewport.unproject(screenX, screenY);
+                float x = touch.x;
 
                 if (draggingMusic) {
                     updateSlider(x, "music");
@@ -193,8 +195,8 @@ public class SettingsScreen extends ScreenAdapter {
 
     private void updateLayout() {
 
-        width = Gdx.graphics.getWidth();
-        height = Gdx.graphics.getHeight();
+        width = ScreenViewport.WIDTH;
+        height = ScreenViewport.HEIGHT;
 
         panelWidth = Math.min(620f, width - 50f);
         panelHeight = Math.min(590f, height - 40f);
@@ -264,9 +266,12 @@ public class SettingsScreen extends ScreenAdapter {
     @Override
     public void render(float delta) {
 
+
         time += delta;
 
         updateLayout();
+
+        Gdx.gl.glViewport(0, 0, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
 
         Gdx.gl.glClearColor(
                 background.r,
@@ -276,6 +281,8 @@ public class SettingsScreen extends ScreenAdapter {
         );
 
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+
+        ScreenViewport.apply(shapes, batch);
 
         drawBackground();
         drawPanel();

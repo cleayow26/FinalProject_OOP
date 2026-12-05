@@ -11,6 +11,7 @@ public class DesktopLauncher {
 
         config.setTitle("NEON PULSE");
         config.setWindowedMode(1280, 720);
+        config.setResizable(true);
         config.useVsync(true);
         config.setForegroundFPS(60);
 
