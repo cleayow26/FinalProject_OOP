@@ -135,8 +135,8 @@ abstract class DesktopPanelScreen extends ScreenAdapter {
 
     protected final TextField field(int maxLength) {
         var style = new TextField.TextFieldStyle(font, Color.WHITE, fill(CYAN),
-                fill(new Color(0.31f, 0.24f, 0.51f, 1f)), fill(BACKGROUND));
-        style.focusedBackground = fill(new Color(0.15f, 0.16f, 0.31f, 1f));
+                fill(new Color(0.31f, 0.24f, 0.51f, 1f)), padded(fill(BACKGROUND)));
+        style.focusedBackground = padded(fill(new Color(0.15f, 0.16f, 0.31f, 1f)));
         style.disabledFontColor = INFO;
         TextField field = new TextField("", style);
         field.setOnlyFontChars(false);
@@ -184,6 +184,14 @@ abstract class DesktopPanelScreen extends ScreenAdapter {
 
     private Drawable fill(Color color) {
         return base.tint(color);
+    }
+
+    private Drawable padded(Drawable drawable) {
+        drawable.setLeftWidth(12);
+        drawable.setRightWidth(12);
+        drawable.setTopHeight(6);
+        drawable.setBottomHeight(6);
+        return drawable;
     }
 
     @Override
