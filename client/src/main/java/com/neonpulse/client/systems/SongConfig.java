@@ -58,7 +58,7 @@ public class SongConfig {
                 1.0f,
                 65.0f,
                 240f,
-                1.0f
+                2.0f
         );
     }
 
@@ -66,7 +66,7 @@ public class SongConfig {
         return new SongConfig(
                 "stage-2",
                 "STAGE 2",
-                "96 BPM (I made it Half time)",
+                "96 BPM (I made it Double time)",
                 "bgm_stage2",
                 192f,
                 4,
@@ -74,9 +74,26 @@ public class SongConfig {
                 1.0f,
                 130.0f,
                 240f,
-                1.0f
+                2.0f
         );
     }
+
+    public static SongConfig stage3() {
+        return new SongConfig(
+                "stage-3",
+                "STAGE 3",
+                "156 BPM",
+                "bgm_stage3",
+                156f,
+                4,
+                0.0f,
+                1.0f,
+                92.0f,
+                240f,
+                2.0f
+        );
+    }
+
     public float barToBeat(float bar) {
         return (bar - 1f) * beatsPerBar;
     }

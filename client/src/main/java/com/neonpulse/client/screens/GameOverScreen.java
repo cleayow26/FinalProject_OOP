@@ -13,9 +13,11 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.math.Vector2;
 import com.neonpulse.client.progression.ProgressionManager;
 import com.neonpulse.client.rhythm.JudgementStrategy;
 import com.neonpulse.client.rhythm.StandardJudgementStrategy;
+import com.neonpulse.client.ui.GameViewport;
 
 public class GameOverScreen extends ScreenAdapter {
 
@@ -136,6 +138,14 @@ public class GameOverScreen extends ScreenAdapter {
     }
 
     @Override
+    public void resize(int width, int height) {
+        GameViewport.update(width, height);
+        GameViewport.apply();
+        shapes.setProjectionMatrix(GameViewport.projection());
+        batch.setProjectionMatrix(GameViewport.projection());
+    }
+
+    @Override
     public void show() {
 
         // Reaching the result screen means this level was completed.
@@ -157,6 +167,10 @@ public class GameOverScreen extends ScreenAdapter {
         smallFont.getData().setScale(0.85f);
 
         layout = new GlyphLayout();
+
+        GameViewport.apply();
+        shapes.setProjectionMatrix(GameViewport.projection());
+        batch.setProjectionMatrix(GameViewport.projection());
 
         updateLayout();
 
@@ -191,8 +205,9 @@ public class GameOverScreen extends ScreenAdapter {
 
                 if (transitioning) return true;
 
-                float x = screenX;
-                float y = Gdx.graphics.getHeight() - screenY;
+                Vector2 point = GameViewport.unproject(screenX, screenY);
+                float x = point.x;
+                float y = point.y;
 
                 if (retryButton.contains(x, y)) {
                     retryGame();
@@ -211,8 +226,8 @@ public class GameOverScreen extends ScreenAdapter {
 
     private void updateLayout() {
 
-        screenWidth = Gdx.graphics.getWidth();
-        screenHeight = Gdx.graphics.getHeight();
+        screenWidth = GameViewport.WIDTH;
+        screenHeight = GameViewport.HEIGHT;
 
         float buttonWidth = 220f;
         float buttonHeight = 42f;
@@ -235,9 +250,11 @@ public class GameOverScreen extends ScreenAdapter {
     @Override
     public void render(float delta) {
 
-        time += Math.min(delta, 0.05f);
+        GameViewport.apply();
+        shapes.setProjectionMatrix(GameViewport.projection());
+        batch.setProjectionMatrix(GameViewport.projection());
 
-        updateLayout();
+        time += Math.min(delta, 0.05f);
 
         Gdx.gl.glClearColor(
                 background.r,

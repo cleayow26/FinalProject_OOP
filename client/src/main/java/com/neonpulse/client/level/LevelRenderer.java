@@ -8,6 +8,10 @@ import com.badlogic.gdx.math.Rectangle;
 import com.neonpulse.client.rhythm.Judgement;
 import com.neonpulse.game.Obstacle;
 
+/**
+ * Draws the world geometry with the original simple neon silhouettes.
+ * Spike/chart visual states are intentionally not part of the renderer.
+ */
 public class LevelRenderer {
 
     private static final float WARNING_LEAD_BEATS = 2.0f;

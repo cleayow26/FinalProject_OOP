@@ -12,6 +12,8 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.Vector2;
+import com.neonpulse.client.ui.GameViewport;
 
 public class SettingsScreen extends ScreenAdapter {
 
@@ -105,8 +107,9 @@ public class SettingsScreen extends ScreenAdapter {
                     int button
             ) {
 
-                float x = screenX;
-                float y = Gdx.graphics.getHeight() - screenY;
+                Vector2 point = GameViewport.unproject(screenX, screenY);
+                float x = point.x;
+                float y = point.y;
 
                 if (inside(
                         x, y,
@@ -154,7 +157,7 @@ public class SettingsScreen extends ScreenAdapter {
                     int pointer
             ) {
 
-                float x = screenX;
+                float x = GameViewport.unproject(screenX, screenY).x;
 
                 if (draggingMusic) {
                     updateSlider(x, "music");
@@ -193,8 +196,8 @@ public class SettingsScreen extends ScreenAdapter {
 
     private void updateLayout() {
 
-        width = Gdx.graphics.getWidth();
-        height = Gdx.graphics.getHeight();
+        width = GameViewport.WIDTH;
+        height = GameViewport.HEIGHT;
 
         panelWidth = Math.min(620f, width - 50f);
         panelHeight = Math.min(590f, height - 40f);
@@ -262,7 +265,19 @@ public class SettingsScreen extends ScreenAdapter {
     }
 
     @Override
+    public void resize(int width, int height) {
+        GameViewport.update(width, height);
+        GameViewport.apply();
+        shapes.setProjectionMatrix(GameViewport.projection());
+        batch.setProjectionMatrix(GameViewport.projection());
+    }
+
+    @Override
     public void render(float delta) {
+
+        GameViewport.apply();
+        shapes.setProjectionMatrix(GameViewport.projection());
+        batch.setProjectionMatrix(GameViewport.projection());
 
         time += delta;
 
@@ -453,20 +468,21 @@ public class SettingsScreen extends ScreenAdapter {
 
         batch.end();
 
-        drawSlider(musicSliderX, musicSliderY, musicVolume, cyan);
+        drawSlider(musicSliderX, musicSliderY, musicVolume, cyan, true);
 
-        drawSlider(sfxSliderX, sfxSliderY, sfxVolume, pink);
+        drawSlider(sfxSliderX, sfxSliderY, sfxVolume, pink, true);
 
         float offsetValue = (rhythmOffset + 100f) / 200f;
 
-        drawSlider(offsetSliderX, offsetSliderY, offsetValue, purple);
+        drawSlider(offsetSliderX, offsetSliderY, offsetValue, purple, false);
     }
 
     private void drawSlider(
             float x,
             float y,
             float value,
-            Color accent
+            Color accent,
+            boolean showPercentage
     ) {
 
         shapes.begin(ShapeRenderer.ShapeType.Filled);
@@ -501,6 +517,10 @@ public class SettingsScreen extends ScreenAdapter {
         );
 
         shapes.end();
+
+        if (!showPercentage) {
+            return;
+        }
 
         batch.begin();
 
