@@ -29,6 +29,8 @@ public final class GameplaySession {
     private final SongClock songClock;
     private final BeatJudgementEngine judgementEngine;
 
+    private boolean beatGuide = true;
+
     private float cameraX;
 
     public GameplaySession(
@@ -122,6 +124,10 @@ public final class GameplaySession {
         songClock.adjustCalibrationMs(deltaMs);
     }
 
+    public void setBeatGuide(boolean beatGuide) {
+        this.beatGuide = beatGuide;
+    }
+
     public void setStrategy(JudgementStrategy strategy) {
         if (strategy != null) {
             judgementEngine.setStrategy(strategy);
@@ -137,9 +143,11 @@ public final class GameplaySession {
                 scoreManager.getCombo(),
                 songClock.getProgress(),
                 songClock.getBeatProgress(),
+                beatGuide,
                 StageCatalog.stage(levelIndex).name(),
                 config.beatToBarNumber(beat),
                 (int) Math.floor(config.beatToBeatInBar(beat)),
+                config.getBeatsPerBar(),
                 config.getBpm(),
                 judgementEngine.getStrategy().getName(),
                 songClock.getCalibrationMs(),

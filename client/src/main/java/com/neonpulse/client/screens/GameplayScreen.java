@@ -77,6 +77,10 @@ public class GameplayScreen extends ScreenAdapter {
     @Override
     public void show() {
         session = new GameplaySession(levelIndex, levelData, initialStrategy);
+        if (game instanceof NeonPulseGame app) {
+            session.adjustOffset(app.settings().rhythmOffset());
+            session.setBeatGuide(app.settings().beatGuide());
+        }
         worldRenderer = new GameplayWorldRenderer();
         hud = new GameplayHud();
         overlay = new GameplayOverlay();

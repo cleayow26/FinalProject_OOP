@@ -31,6 +31,8 @@ public class GameplayHud {
 
     private float progress = 0f;
     private float beatPhase = 0f;
+    private boolean beatGuide = true;
+    private int beatsPerBar = 4;
 
     private String stageName = "";
     private int bar = 1;
@@ -126,6 +128,8 @@ public class GameplayHud {
         combo = snapshot.combo();
         progress = MathUtils.clamp(snapshot.progress(), 0f, 1f);
         beatPhase = MathUtils.clamp(snapshot.beatPhase(), 0f, 1f);
+        beatGuide = snapshot.beatGuide();
+        beatsPerBar = Math.max(1, snapshot.beatsPerBar());
         stageName = snapshot.stageName() == null ? "" : snapshot.stageName();
         bar = Math.max(1, snapshot.bar());
         beatInBar = Math.max(1, snapshot.beatInBar());
@@ -216,22 +220,15 @@ public class GameplayHud {
         shapes.rect(centerX - goodHalfPx, barY, goodHalfPx * 2f, barHeight);
 
         float perfectHalfPx = (strategy.getPerfectWindowMs() / maxBarMs) * halfBar;
-        shapes.setColor(0f, 0.9f, 1f, 0.30f + pulse * 0.20f);
+        shapes.setColor(0f, 0.9f, 1f, 0.30f + (beatGuide ? pulse * 0.20f : 0f));
         shapes.rect(centerX - perfectHalfPx, barY, perfectHalfPx * 2f, barHeight);
 
-        for (int i = 0; i < 2; i++) {
-            float beatsRemaining = (1f - beatPhase) + i;
-            float norm = beatsRemaining / 2f;
-            float offset = norm * halfBar;
-            float alpha = 1f - norm * 0.65f;
-            float tickW = 4f + (1f - norm) * 3f;
-
-            shapes.setColor(0f, 0.9f, 1f, alpha);
-            shapes.rect(centerX - offset - tickW / 2f, barY - 4f, tickW, barHeight + 8f);
-            shapes.rect(centerX + offset - tickW / 2f, barY - 4f, tickW, barHeight + 8f);
+        if (beatGuide) {
+            drawBeatTicks(centerX, halfBar, barY, barHeight);
+            drawBeatPips(centerX, barY + barHeight + 14f, pulse);
         }
 
-        float receptorW = 4f + pulse * 6f;
+        float receptorW = beatGuide ? 4f + pulse * 6f : 4f;
         shapes.setColor(1f, 0.95f, 0.4f, 0.95f);
         shapes.rect(centerX - receptorW / 2f, barY - 6f, receptorW, barHeight + 12f);
 
@@ -250,6 +247,41 @@ public class GameplayHud {
 
         shapes.end();
         Gdx.gl.glDisable(GL20.GL_BLEND);
+    }
+
+    private void drawBeatTicks(
+            float centerX,
+            float halfBar,
+            float barY,
+            float barHeight
+    ) {
+        for (int i = 0; i < 2; i++) {
+            float beatsRemaining = (1f - beatPhase) + i;
+            float norm = beatsRemaining / 2f;
+            float offset = norm * halfBar;
+            float alpha = 1f - norm * 0.65f;
+            float tickW = 4f + (1f - norm) * 3f;
+
+            shapes.setColor(0f, 0.9f, 1f, alpha);
+            shapes.rect(centerX - offset - tickW / 2f, barY - 4f, tickW, barHeight + 8f);
+            shapes.rect(centerX + offset - tickW / 2f, barY - 4f, tickW, barHeight + 8f);
+        }
+    }
+
+    private void drawBeatPips(float centerX, float y, float pulse) {
+        float gap = 16f;
+        float startX = centerX - (beatsPerBar - 1) * gap / 2f;
+        int currentIndex = Math.floorMod(beatInBar - 1, beatsPerBar);
+
+        for (int i = 0; i < beatsPerBar; i++) {
+            if (i == currentIndex) {
+                shapes.setColor(gold.r, gold.g, gold.b, 0.95f);
+                shapes.circle(startX + i * gap, y, 4f + pulse * 3f, 12);
+            } else {
+                shapes.setColor(muted.r, muted.g, muted.b, 0.5f);
+                shapes.circle(startX + i * gap, y, 3f, 12);
+            }
+        }
     }
 
     private void drawText(float width, float height) {
