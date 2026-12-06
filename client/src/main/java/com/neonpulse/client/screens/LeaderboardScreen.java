@@ -210,7 +210,7 @@ public class LeaderboardScreen extends ScreenAdapter {
         );
 
         // Subtle podium highlights
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < Math.min(3, leaderboard.length); i++) {
             float rowY = tableTop - headerHeight - ((i + 1) * rowHeight);
 
             if (i == 0) {
@@ -384,7 +384,7 @@ public class LeaderboardScreen extends ScreenAdapter {
     private Board fetchBoard() {
         if (game.isBackendConnected()) {
             try {
-                List<LeaderboardRow> online = game.leaderboardScores().getLeaderboard(ROW_LIMIT);
+                List<LeaderboardRow> online = game.activeScores().getLeaderboard(ROW_LIMIT);
                 return board(online, Source.LIVE, "LIVE  |  GLOBAL SCORES FROM BACKEND");
             } catch (RuntimeException ignored) {
                 // Backend unreachable or session expired: show this device's scores.

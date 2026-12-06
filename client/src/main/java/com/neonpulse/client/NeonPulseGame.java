@@ -61,8 +61,11 @@ public class NeonPulseGame extends Game {
         return scores;
     }
 
-    /** The gateway the leaderboard reads: the backend when connected, the local store otherwise. */
-    public ScoreGateway leaderboardScores() {
+    /**
+     * Where scores are saved and read: the backend when connected, the local
+     * SQLite store otherwise. Saving and reading must use the same one.
+     */
+    public ScoreGateway activeScores() {
         return auth instanceof ScoreGateway backend ? backend : scores;
     }
 
@@ -154,7 +157,8 @@ public class NeonPulseGame extends Game {
 
     public CompletableFuture<RunResult> saveScore(RunTally tally) {
         PlayerAccount player = account();
-        return CompletableFuture.supplyAsync(() -> scores.submitRun(player, tally));
+        ScoreGateway target = activeScores();
+        return CompletableFuture.supplyAsync(() -> target.submitRun(player, tally));
     }
 
     public void showMenu() {
@@ -163,11 +167,11 @@ public class NeonPulseGame extends Game {
 
     public void showResult(RunTally tally, boolean completed, int levelIndex, JudgementStrategy strategy) {
         Runnable retry = () -> changeScreen(new GameplayScreen(this, levelIndex, strategy));
-        changeScreen(ScorePanelScreen.result(this, scores, tally, completed, retry));
+        changeScreen(ScorePanelScreen.result(this, activeScores(), tally, completed, retry));
     }
 
     public void showLeaderboard() {
-        changeScreen(ScorePanelScreen.leaderboard(this, scores));
+        changeScreen(ScorePanelScreen.leaderboard(this, activeScores()));
     }
 
     private void changeScreen(Screen next) {
