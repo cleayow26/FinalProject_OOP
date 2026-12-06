@@ -43,22 +43,11 @@ public class LeaderboardScreen extends ScreenAdapter {
     private boolean disposed;
 
     private static final int ROW_LIMIT = 7;
-    private static final String DEMO_FOOTER =
-            "DEMO DATA  |  REAL SCORES WILL BE CONNECTED TO BACKEND";
+    private static final String[][] NO_ROWS = new String[0][];
 
-    private static final String[][] DEMO_ROWS = {
-            {"01", "NEON_KING", "985,400", "x42"},
-            {"02", "CYBERGIRL", "872,150", "x38"},
-            {"03", "PULSE_X", "791,800", "x35"},
-            {"04", "RAZER", "720,500", "x31"},
-            {"05", "NOVA", "654,200", "x29"},
-            {"06", "GHOST", "598,750", "x26"},
-            {"07", "VORTEX", "521,300", "x24"}
-    };
-
-    private String[][] leaderboard = DEMO_ROWS;
-    private String footer = DEMO_FOOTER;
-    private Source source = Source.DEMO;
+    private String[][] leaderboard = NO_ROWS;
+    private String footer = "LOADING...";
+    private Source source = Source.LOCAL;
 
     public LeaderboardScreen(NeonPulseGame game) {
         this.game = game;
@@ -391,29 +380,29 @@ public class LeaderboardScreen extends ScreenAdapter {
         });
     }
 
+    /** Backend scores when connected, the local SQLite store otherwise. */
     private Board fetchBoard() {
-        boolean connected = game.isBackendConnected();
-        if (connected) {
+        if (game.isBackendConnected()) {
             try {
                 List<LeaderboardRow> online = game.leaderboardScores().getLeaderboard(ROW_LIMIT);
-                if (!online.isEmpty()) {
-                    return new Board(toRows(online), Source.LIVE,
-                            "LIVE  |  GLOBAL SCORES FROM BACKEND");
-                }
+                return board(online, Source.LIVE, "LIVE  |  GLOBAL SCORES FROM BACKEND");
             } catch (RuntimeException ignored) {
-                // Backend unreachable or session expired: fall back to local scores.
+                // Backend unreachable or session expired: show this device's scores.
             }
         }
         try {
-            List<LeaderboardRow> local = game.scores().getLeaderboard(ROW_LIMIT);
-            if (!local.isEmpty()) {
-                return new Board(toRows(local), Source.LOCAL,
-                        "LOCAL SCORES  |  SAVED ON THIS DEVICE");
-            }
+            return board(game.scores().getLeaderboard(ROW_LIMIT), Source.LOCAL,
+                    "LOCAL SCORES  |  SAVED ON THIS DEVICE");
         } catch (RuntimeException ignored) {
-            // Local store unreadable: fall back to the demo board.
+            return new Board(NO_ROWS, Source.LOCAL, "SCORES UNAVAILABLE");
         }
-        return new Board(DEMO_ROWS, Source.DEMO, DEMO_FOOTER);
+    }
+
+    private static Board board(List<LeaderboardRow> entries, Source source, String footer) {
+        if (entries.isEmpty()) {
+            return new Board(NO_ROWS, source, "NO SCORES YET  |  FINISH A RUN TO APPEAR HERE");
+        }
+        return new Board(toRows(entries), source, footer);
     }
 
     private static String[][] toRows(List<LeaderboardRow> entries) {
@@ -438,7 +427,6 @@ public class LeaderboardScreen extends ScreenAdapter {
     }
 
     private enum Source {
-        DEMO,
         LOCAL,
         LIVE
     }
