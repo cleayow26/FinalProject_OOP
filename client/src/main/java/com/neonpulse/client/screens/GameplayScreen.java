@@ -8,7 +8,6 @@ import com.neonpulse.client.NeonPulseGame;
 import com.neonpulse.client.gameplay.GameplayInputController;
 import com.neonpulse.client.gameplay.GameplaySession;
 import com.neonpulse.client.gameplay.GameplaySnapshot;
-import com.neonpulse.client.gameplay.RunSummary;
 import com.neonpulse.client.level.LevelData;
 import com.neonpulse.client.level.StageCatalog;
 import com.neonpulse.client.model.RunTally;
@@ -21,8 +20,6 @@ import com.neonpulse.client.ui.GameplayWorldRenderer;
 
 public class GameplayScreen extends ScreenAdapter {
 
-    private static final float RESULTS_DELAY_SECONDS = 2.0f;
-
     private final Game game;
     private final int levelIndex;
     private final LevelData levelData;
@@ -34,8 +31,9 @@ public class GameplayScreen extends ScreenAdapter {
     private GameplayOverlay overlay;
     private GameplayInputController input;
 
-    private float resultsTimer = 0f;
-    private boolean resultsOpened = false;
+    private RunTally pendingTally;
+    private boolean saving = false;
+    private boolean saved = false;
     private boolean disposed = false;
 
     public GameplayScreen(Game game) {
@@ -94,7 +92,7 @@ public class GameplayScreen extends ScreenAdapter {
                 overlay,
                 new GameplayInputController.Commands(
                         this::restartLevel,
-                        this::openResults,
+                        this::saveScore,
                         this::openLevelSelect,
                         this::returnToMenu
                 )
@@ -147,53 +145,48 @@ public class GameplayScreen extends ScreenAdapter {
             overlay.renderPaused();
         } else if (session.isGameOver()) {
             overlay.renderGameOver(session.summary());
-        } else if (session.isCompleted() && !resultsOpened) {
+        } else if (session.isCompleted()) {
             overlay.renderComplete(session.summary());
-            resultsTimer += delta;
-            if (resultsTimer >= RESULTS_DELAY_SECONDS) {
-                openResults();
-            }
         }
     }
 
     private void restartLevel() {
         session.restart();
-        resultsTimer = 0f;
-        resultsOpened = false;
+        pendingTally = null;
+        saving = false;
+        saved = false;
+        overlay.resetSaveStatus();
         hud.updateLayout();
     }
 
-    private void openResults() {
-        if (resultsOpened) {
+    /** Saves the finished run once; a failed save can be retried with the same run id. */
+    private void saveScore() {
+        if (!(game instanceof NeonPulseGame app) || saving || saved) {
             return;
         }
-        resultsOpened = true;
-
-        RunSummary summary = session.summary();
-        RunTally tally = session.tally();
-        boolean completed = session.isCompleted();
-        JudgementStrategy strategy = session.strategy();
-        session.stop();
-
-        if (game instanceof NeonPulseGame app) {
-            app.showResult(tally, completed, levelIndex, strategy);
-            return;
+        if (pendingTally == null) {
+            pendingTally = session.tally();
         }
-
-        game.setScreen(new GameOverScreen(
-                game,
-                summary.score(),
-                summary.maxCombo(),
-                summary.perfect(),
-                0,
-                summary.good(),
-                summary.miss() + summary.penalty(),
-                summary.accuracy(),
-                calculateGrade(summary.accuracy()),
-                levelIndex,
-                strategy
-        ));
-        dispose();
+        saving = true;
+        overlay.setSaveStatus("SAVING...", "Saving score...", false);
+        var gdx = Gdx.app;
+        app.saveScore(pendingTally).whenComplete((result, failure) -> gdx.postRunnable(() -> {
+            if (disposed) {
+                return;
+            }
+            saving = false;
+            if (failure != null) {
+                Throwable cause = failure.getCause() != null ? failure.getCause() : failure;
+                String reason = cause.getMessage() == null
+                        ? "Could not save the score. Try again."
+                        : cause.getMessage();
+                overlay.setSaveStatus("RETRY SAVE", reason, true);
+                return;
+            }
+            saved = true;
+            overlay.setSaveStatus("SAVED", "Saved " + result.score() + " pts "
+                    + (app.isBackendConnected() ? "to the global leaderboard." : "on this device."), false);
+        }));
     }
 
     private void openLevelSelect() {
@@ -210,22 +203,6 @@ public class GameplayScreen extends ScreenAdapter {
         }
         game.setScreen(new MainMenuScreen(game));
         dispose();
-    }
-
-    private String calculateGrade(float accuracy) {
-        if (accuracy >= 95f) {
-            return "S";
-        }
-        if (accuracy >= 85f) {
-            return "A";
-        }
-        if (accuracy >= 70f) {
-            return "B";
-        }
-        if (accuracy >= 50f) {
-            return "C";
-        }
-        return "D";
     }
 
     @Override

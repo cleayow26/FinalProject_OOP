@@ -184,7 +184,7 @@ public final class SqliteScoreStore implements ScoreGateway {
     }
 
     private static int computeScore(RunTally tally) {
-        return tally.perfect() * 100 + tally.good() * 50 + (tally.completed() ? 500 : 0);
+        return tally.score();
     }
 
     private static String requireName(String username) {

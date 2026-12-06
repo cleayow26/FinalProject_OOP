@@ -12,9 +12,7 @@ import com.neonpulse.client.backend.TokenStore;
 import com.neonpulse.client.model.PlayerAccount;
 import com.neonpulse.client.model.RunResult;
 import com.neonpulse.client.model.RunTally;
-import com.neonpulse.client.rhythm.JudgementStrategy;
 import com.neonpulse.client.screens.AccountScreen;
-import com.neonpulse.client.screens.GameplayScreen;
 import com.neonpulse.client.screens.MainMenuScreen;
 import com.neonpulse.client.screens.ScorePanelScreen;
 import com.neonpulse.client.settings.GameSettings;
@@ -163,11 +161,6 @@ public class NeonPulseGame extends Game {
 
     public void showMenu() {
         changeScreen(new MainMenuScreen(this));
-    }
-
-    public void showResult(RunTally tally, boolean completed, int levelIndex, JudgementStrategy strategy) {
-        Runnable retry = () -> changeScreen(new GameplayScreen(this, levelIndex, strategy));
-        changeScreen(ScorePanelScreen.result(this, activeScores(), tally, completed, retry));
     }
 
     public void showLeaderboard() {

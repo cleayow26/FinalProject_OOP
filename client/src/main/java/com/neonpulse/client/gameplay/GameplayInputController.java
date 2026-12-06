@@ -14,7 +14,7 @@ public final class GameplayInputController extends InputAdapter {
 
     public record Commands(
             Runnable restart,
-            Runnable results,
+            Runnable save,
             Runnable levelSelect,
             Runnable menu
     ) {
@@ -58,7 +58,7 @@ public final class GameplayInputController extends InputAdapter {
 
         if (keycode == Input.Keys.ENTER
                 && (session.isCompleted() || session.isGameOver())) {
-            commands.results().run();
+            commands.save().run();
             return true;
         }
 
@@ -135,7 +135,7 @@ public final class GameplayInputController extends InputAdapter {
         switch (action) {
             case RESUME -> session.togglePause();
             case RESTART -> commands.restart().run();
-            case RESULTS -> commands.results().run();
+            case SAVE -> commands.save().run();
             case LEVEL_SELECT -> commands.levelSelect().run();
             case MENU -> commands.menu().run();
             case NONE -> {

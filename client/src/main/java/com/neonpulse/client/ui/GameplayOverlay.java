@@ -24,7 +24,7 @@ public final class GameplayOverlay {
         NONE,
         RESUME,
         RESTART,
-        RESULTS,
+        SAVE,
         LEVEL_SELECT,
         MENU
     }
@@ -36,6 +36,10 @@ public final class GameplayOverlay {
     // rendering and hit testing so the two can never drift apart.
     private static final float[] PAUSED_ROWS = {22f, -35f, -92f, -149f};
     private static final float[] RESULT_ROWS = {20f, -45f, -110f, -175f};
+
+    private String saveLabel = "SAVE SCORE";
+    private String saveMessage = "";
+    private boolean saveFailed;
 
     private final ShapeRenderer shapes;
     private final SpriteBatch batch;
@@ -55,6 +59,25 @@ public final class GameplayOverlay {
         batch = new SpriteBatch();
         font = Fonts.get(1.2f);
         layout = new GlyphLayout();
+    }
+
+    /** Button label and status line shown under the buttons of the finish menu. */
+    public void setSaveStatus(String buttonLabel, String message, boolean failed) {
+        this.saveLabel = buttonLabel;
+        this.saveMessage = message;
+        this.saveFailed = failed;
+    }
+
+    public void resetSaveStatus() {
+        setSaveStatus("SAVE SCORE", "", false);
+    }
+
+    private void drawSaveMessage(float height, float width) {
+        if (saveMessage.isEmpty()) {
+            return;
+        }
+        drawText(saveMessage, height / 2f - 188f,
+                saveFailed ? magenta : cyan, 0.9f, width);
     }
 
     public void resize() {
@@ -111,10 +134,11 @@ public final class GameplayOverlay {
                 width
         );
 
-        drawButton("VIEW RESULTS", height / 2f + RESULT_ROWS[0], cyan, width);
+        drawButton(saveLabel, height / 2f + RESULT_ROWS[0], cyan, width);
         drawButton("RETRY", height / 2f + RESULT_ROWS[1], magenta, width);
         drawButton("STAGE SELECT", height / 2f + RESULT_ROWS[2], yellow, width);
         drawButton("MAIN MENU", height / 2f + RESULT_ROWS[3], purple, width);
+        drawSaveMessage(height, width);
     }
 
     public void renderGameOver(RunSummary summary) {
@@ -146,10 +170,11 @@ public final class GameplayOverlay {
                 width
         );
 
-        drawButton("SAVE SCORE", height / 2f + RESULT_ROWS[0], cyan, width);
+        drawButton(saveLabel, height / 2f + RESULT_ROWS[0], cyan, width);
         drawButton("RETRY", height / 2f + RESULT_ROWS[1], magenta, width);
         drawButton("STAGE SELECT", height / 2f + RESULT_ROWS[2], yellow, width);
         drawButton("MAIN MENU", height / 2f + RESULT_ROWS[3], purple, width);
+        drawSaveMessage(height, width);
     }
 
     /**
@@ -172,7 +197,7 @@ public final class GameplayOverlay {
             case LEVEL_COMPLETE, GAME_OVER -> hitTestRows(
                     x, y, height, width, RESULT_ROWS,
                     new Action[]{
-                            Action.RESULTS,
+                            Action.SAVE,
                             Action.RESTART,
                             Action.LEVEL_SELECT,
                             Action.MENU

@@ -161,7 +161,11 @@ public final class GameplaySession {
 
     public RunSummary summary() {
         return new RunSummary(
-                scoreManager.getScore(),
+                RunTally.score(
+                        scoreManager.getPerfectCount(),
+                        scoreManager.getGoodCount(),
+                        isCompleted()
+                ),
                 scoreManager.getMaxCombo(),
                 scoreManager.getPerfectCount(),
                 scoreManager.getGoodCount(),
