@@ -9,8 +9,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class AudioManager {
-    private static final float MUSIC_VOLUME = 0.5f;
-    private static final float SOUND_VOLUME = 0.15f;
+    public static final float DEFAULT_MUSIC_VOLUME = 0.75f;
+    public static final float DEFAULT_SFX_VOLUME = 0.85f;
 
     private static AudioManager instance;
 
@@ -18,6 +18,8 @@ public class AudioManager {
     private final Map<String, Music> musicMap;
     private Music currentMusic;
     private String currentMusicKey;
+    private float musicVolume = DEFAULT_MUSIC_VOLUME;
+    private float sfxVolume = DEFAULT_SFX_VOLUME;
 
     private AudioManager() {
         soundMap = new HashMap<>();
@@ -63,6 +65,29 @@ public class AudioManager {
         return soundMap.get(key);
     }
 
+    public float getMusicVolume() {
+        return musicVolume;
+    }
+
+    public float getSfxVolume() {
+        return sfxVolume;
+    }
+
+    public void setMusicVolume(float volume) {
+        musicVolume = clampVolume(volume);
+        if (currentMusic != null) {
+            currentMusic.setVolume(musicVolume);
+        }
+    }
+
+    public void setSfxVolume(float volume) {
+        sfxVolume = clampVolume(volume);
+    }
+
+    private static float clampVolume(float volume) {
+        return Math.max(0f, Math.min(1f, volume));
+    }
+
     public Music getMusic(String key) {
         return musicMap.get(key);
     }
@@ -74,7 +99,7 @@ public class AudioManager {
     public void playSound(String key) {
         Sound sound = getSound(key);
         if (sound != null) {
-            sound.play(SOUND_VOLUME);
+            sound.play(sfxVolume);
         }
     }
 
@@ -92,7 +117,7 @@ public class AudioManager {
         currentMusic = next;
         currentMusicKey = key;
         next.setLooping(false);
-        next.setVolume(MUSIC_VOLUME);
+        next.setVolume(musicVolume);
         next.play();
         if (startTimeSeconds > 0f) {
             next.setPosition(startTimeSeconds);
