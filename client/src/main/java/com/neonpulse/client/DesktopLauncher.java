@@ -11,6 +11,7 @@ import com.neonpulse.client.backend.HttpBackendAdapter;
 import com.neonpulse.client.backend.ScoreGateway;
 import com.neonpulse.client.backend.SessionTokenStore;
 import com.neonpulse.client.backend.SqliteScoreStore;
+import com.neonpulse.client.settings.GameSettings;
 
 public class DesktopLauncher {
 
@@ -27,10 +28,12 @@ public class DesktopLauncher {
         var tokens = new SessionTokenStore();
         BackendUrlSettings urlSettings =
                 new BackendUrlSettings(DesktopDataPaths.settingsFile());
+        GameSettings settings = new GameSettings(DesktopDataPaths.settingsFile());
+        settings.load();
         String backendUrl = urlSettings.load();
         AuthGateway auth = BackendHealth.isAvailable(backendUrl)
                 ? new HttpBackendAdapter(backendUrl, tokens)
                 : null;
-        new Lwjgl3Application(new NeonPulseGame(scores, auth, tokens, urlSettings, backendUrl), config);
+        new Lwjgl3Application(new NeonPulseGame(scores, auth, tokens, urlSettings, backendUrl, settings), config);
     }
 }
