@@ -14,6 +14,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Vector2;
 import com.neonpulse.client.NeonPulseGame;
 import com.neonpulse.client.backend.BackendUrlSettings;
+import com.neonpulse.client.systems.AudioManager;
 
 public class SettingsScreen extends ScreenAdapter {
 
@@ -24,9 +25,9 @@ public class SettingsScreen extends ScreenAdapter {
     private BitmapFont font;
     private GlyphLayout layout;
 
+    private final AudioManager audio = AudioManager.getInstance();
+
     // Shared settings values
-    public static float musicVolume = 0.75f;
-    public static float sfxVolume = 0.85f;
     public static float rhythmOffset = 0f;
     public static boolean beatGuide = true;
 
@@ -358,11 +359,11 @@ public class SettingsScreen extends ScreenAdapter {
         switch (type) {
 
             case "music":
-                musicVolume = value;
+                audio.setMusicVolume(value);
                 break;
 
             case "sfx":
-                sfxVolume = value;
+                audio.setSfxVolume(value);
                 break;
 
             case "offset":
@@ -570,9 +571,9 @@ public class SettingsScreen extends ScreenAdapter {
 
         batch.end();
 
-        drawSlider(musicSliderX, musicSliderY, musicVolume, cyan, true);
+        drawSlider(musicSliderX, musicSliderY, audio.getMusicVolume(), cyan, true);
 
-        drawSlider(sfxSliderX, sfxSliderY, sfxVolume, pink, true);
+        drawSlider(sfxSliderX, sfxSliderY, audio.getSfxVolume(), pink, true);
 
         float offsetValue = (rhythmOffset + 100f) / 200f;
 
