@@ -34,7 +34,8 @@ public class GameOverScreen extends ScreenAdapter {
     private final float accuracy;
     private final String grade;
     private final int completedLevelIndex;
-    private final JudgementStrategy strategy;
+    private JudgementStrategy strategy = new StandardJudgementStrategy();
+    private final boolean levelCompleted;
 
     private ShapeRenderer shapes;
     private SpriteBatch batch;
@@ -91,6 +92,24 @@ public class GameOverScreen extends ScreenAdapter {
             int completedLevelIndex,
             JudgementStrategy strategy
     ) {
+        this(game, finalScore, bestCombo, perfectCount, greatCount,
+                goodCount, missCount, accuracy, grade, completedLevelIndex, true);
+        this.strategy = strategy;
+    }
+
+    public GameOverScreen(
+            Game game,
+            int finalScore,
+            int bestCombo,
+            int perfectCount,
+            int greatCount,
+            int goodCount,
+            int missCount,
+            float accuracy,
+            String grade,
+            int completedLevelIndex,
+            boolean levelCompleted
+    ) {
 
         this.game = game;
 
@@ -105,7 +124,7 @@ public class GameOverScreen extends ScreenAdapter {
         this.accuracy = MathUtils.clamp(accuracy, 0f, 100f);
         this.grade = grade == null ? "D" : grade;
         this.completedLevelIndex = Math.max(0, Math.min(2, completedLevelIndex));
-        this.strategy = strategy;
+        this.levelCompleted = levelCompleted;
     }
 
     public GameOverScreen(
@@ -148,8 +167,9 @@ public class GameOverScreen extends ScreenAdapter {
     @Override
     public void show() {
 
-        // Reaching the result screen means this level was completed.
-        ProgressionManager.unlockNextLevel(completedLevelIndex);
+        if (levelCompleted) {
+            ProgressionManager.unlockNextLevel(completedLevelIndex);
+        }
 
         shapes = new ShapeRenderer();
         batch = new SpriteBatch();
@@ -381,7 +401,7 @@ public class GameOverScreen extends ScreenAdapter {
 
         drawCentered(
                 titleFont,
-                "RESULT SUMMARY",
+                levelCompleted ? "LEVEL COMPLETE" : "RUN FAILED",
                 centerX,
                 centerY + 190f
         );

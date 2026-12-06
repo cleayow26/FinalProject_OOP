@@ -14,7 +14,6 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.neonpulse.client.NeonPulseGame;
-import com.neonpulse.client.ui.GameViewport;
 
 public class LeaderboardScreen extends ScreenAdapter {
 
@@ -82,9 +81,9 @@ public class LeaderboardScreen extends ScreenAdapter {
             @Override
             public boolean touchDown(int screenX, int screenY,
                                      int pointer, int button) {
-                Vector2 point = GameViewport.unproject(screenX, screenY);
-                float x = point.x;
-                float y = point.y;
+                com.badlogic.gdx.math.Vector3 touch = ScreenViewport.unproject(screenX, screenY);
+                float x = touch.x;
+                float y = touch.y;
 
                 if (backButton.contains(x, y)) {
                     goBack();
@@ -97,18 +96,9 @@ public class LeaderboardScreen extends ScreenAdapter {
     }
 
     @Override
-    public void resize(int width, int height) {
-        GameViewport.update(width, height);
-        GameViewport.apply();
-        shape.setProjectionMatrix(GameViewport.projection());
-        batch.setProjectionMatrix(GameViewport.projection());
-    }
-
-    @Override
     public void render(float delta) {
-        GameViewport.apply();
-        shape.setProjectionMatrix(GameViewport.projection());
-        batch.setProjectionMatrix(GameViewport.projection());
+
+        Gdx.gl.glViewport(0, 0, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
 
         Gdx.gl.glClearColor(
                 background.r,
@@ -119,6 +109,8 @@ public class LeaderboardScreen extends ScreenAdapter {
 
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
 
+        ScreenViewport.apply(shape, batch);
+
         drawBackground();
         drawHeader();
         drawTable();
@@ -127,8 +119,8 @@ public class LeaderboardScreen extends ScreenAdapter {
     }
 
     private void drawBackground() {
-        float width = GameViewport.WIDTH;
-        float height = GameViewport.HEIGHT;
+        float width = ScreenViewport.WIDTH;
+        float height = ScreenViewport.HEIGHT;
 
         shape.begin(ShapeRenderer.ShapeType.Line);
         shape.setColor(0.09f, 0.16f, 0.25f, 1f);
@@ -155,8 +147,8 @@ public class LeaderboardScreen extends ScreenAdapter {
     }
 
     private void drawHeader() {
-        float width = GameViewport.WIDTH;
-        float height = GameViewport.HEIGHT;
+        float width = ScreenViewport.WIDTH;
+        float height = ScreenViewport.HEIGHT;
 
         batch.begin();
 
@@ -190,8 +182,8 @@ public class LeaderboardScreen extends ScreenAdapter {
     }
 
     private void drawTable() {
-        float width = GameViewport.WIDTH;
-        float height = GameViewport.HEIGHT;
+        float width = ScreenViewport.WIDTH;
+        float height = ScreenViewport.HEIGHT;
 
         float tableWidth = Math.min(900, width * 0.82f);
         float tableX = (width - tableWidth) / 2f;
@@ -354,7 +346,7 @@ public class LeaderboardScreen extends ScreenAdapter {
     }
 
     private void drawFooter() {
-        float width = Gdx.graphics.getWidth();
+        float width = ScreenViewport.WIDTH;
 
         batch.begin();
 

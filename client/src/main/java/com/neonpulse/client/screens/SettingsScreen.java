@@ -14,7 +14,6 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Vector2;
 import com.neonpulse.client.NeonPulseGame;
 import com.neonpulse.client.backend.BackendUrlSettings;
-import com.neonpulse.client.ui.GameViewport;
 
 public class SettingsScreen extends ScreenAdapter {
 
@@ -185,9 +184,9 @@ public class SettingsScreen extends ScreenAdapter {
                     int button
             ) {
 
-                Vector2 point = GameViewport.unproject(screenX, screenY);
-                float x = point.x;
-                float y = point.y;
+                com.badlogic.gdx.math.Vector3 touch = ScreenViewport.unproject(screenX, screenY);
+                float x = touch.x;
+                float y = touch.y;
 
                 if (inside(
                         x, y,
@@ -254,7 +253,8 @@ public class SettingsScreen extends ScreenAdapter {
                     int pointer
             ) {
 
-                float x = GameViewport.unproject(screenX, screenY).x;
+                com.badlogic.gdx.math.Vector3 touch = ScreenViewport.unproject(screenX, screenY);
+                float x = touch.x;
 
                 if (draggingMusic) {
                     updateSlider(x, "music");
@@ -293,8 +293,8 @@ public class SettingsScreen extends ScreenAdapter {
 
     private void updateLayout() {
 
-        width = GameViewport.WIDTH;
-        height = GameViewport.HEIGHT;
+        width = ScreenViewport.WIDTH;
+        height = ScreenViewport.HEIGHT;
 
         panelWidth = Math.min(620f, width - 50f);
         panelHeight = Math.min(680f, height - 40f);
@@ -372,23 +372,15 @@ public class SettingsScreen extends ScreenAdapter {
     }
 
     @Override
-    public void resize(int width, int height) {
-        GameViewport.update(width, height);
-        GameViewport.apply();
-        shapes.setProjectionMatrix(GameViewport.projection());
-        batch.setProjectionMatrix(GameViewport.projection());
-    }
-
-    @Override
     public void render(float delta) {
 
-        GameViewport.apply();
-        shapes.setProjectionMatrix(GameViewport.projection());
-        batch.setProjectionMatrix(GameViewport.projection());
+
 
         time += delta;
 
         updateLayout();
+
+        Gdx.gl.glViewport(0, 0, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
 
         Gdx.gl.glClearColor(
                 background.r,
@@ -398,6 +390,8 @@ public class SettingsScreen extends ScreenAdapter {
         );
 
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+
+        ScreenViewport.apply(shapes, batch);
 
         drawBackground();
         drawPanel();
