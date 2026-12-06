@@ -1,7 +1,6 @@
 
 package com.neonpulse.client.screens;
 
-import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
@@ -13,12 +12,14 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Vector2;
+import com.neonpulse.client.NeonPulseGame;
+import com.neonpulse.client.backend.BackendUrlSettings;
 import com.neonpulse.client.systems.AudioManager;
 import com.neonpulse.client.ui.GameViewport;
 
 public class SettingsScreen extends ScreenAdapter {
 
-    private final Game game;
+    private final NeonPulseGame game;
 
     private ShapeRenderer shapes;
     private SpriteBatch batch;
@@ -57,6 +58,23 @@ public class SettingsScreen extends ScreenAdapter {
     private float backX;
     private float backY;
 
+    private float urlFieldX;
+    private float urlFieldY;
+    private float urlFieldWidth;
+    private float urlFieldHeight;
+
+    private float saveButtonX;
+    private float saveButtonY;
+    private float saveButtonWidth;
+    private float saveButtonHeight;
+
+    private String backendUrlText = "";
+    private boolean editingBackendUrl = false;
+    private boolean backendUrlSelected = false;
+    private long lastTypedAt = Long.MIN_VALUE / 2;
+    private String backendStatus = "";
+    private Color backendStatusColor = Color.LIGHT_GRAY;
+
     private boolean draggingMusic = false;
     private boolean draggingSfx = false;
     private boolean draggingOffset = false;
@@ -73,12 +91,20 @@ public class SettingsScreen extends ScreenAdapter {
     private final Color pink =
             new Color(1f, 0.15f, 0.48f, 1f);
 
-    public SettingsScreen(Game game) {
+    private final Color muted =
+            new Color(0.45f, 0.45f, 0.55f, 1f);
+
+    private final Color success =
+            new Color(0.35f, 1f, 0.55f, 1f);
+
+    public SettingsScreen(NeonPulseGame game) {
         this.game = game;
     }
 
     @Override
     public void show() {
+
+        backendUrlText = game.backendUrl();
 
         shapes = new ShapeRenderer();
         batch = new SpriteBatch();
@@ -97,7 +123,59 @@ public class SettingsScreen extends ScreenAdapter {
                     return true;
                 }
 
+                if (editingBackendUrl) {
+                    boolean pasteKey = (keycode == Input.Keys.V
+                            && (Gdx.input.isKeyPressed(Input.Keys.CONTROL_LEFT)
+                            || Gdx.input.isKeyPressed(Input.Keys.CONTROL_RIGHT)))
+                            || (keycode == Input.Keys.INSERT
+                            && (Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT)
+                            || Gdx.input.isKeyPressed(Input.Keys.SHIFT_RIGHT)));
+
+                    if (pasteKey) {
+                        insertText(Gdx.app.getClipboard().getContents());
+                        return true;
+                    }
+
+                    if (keycode == Input.Keys.BACKSPACE) {
+                        if (backendUrlSelected) {
+                            backendUrlText = "";
+                            backendUrlSelected = false;
+                        } else if (!backendUrlText.isEmpty()) {
+                            backendUrlText = backendUrlText.substring(
+                                    0,
+                                    backendUrlText.length() - 1
+                            );
+                        }
+                        return true;
+                    }
+
+                    if (keycode == Input.Keys.ENTER) {
+                        // A paste through the X selection can end with a
+                        // newline, which arrives as Enter; ignore Enter
+                        // that immediately follows typed characters.
+                        if (System.nanoTime() - lastTypedAt
+                                >= 50_000_000L) {
+                            saveBackendUrl();
+                        }
+                        return true;
+                    }
+                }
+
                 return false;
+            }
+
+            @Override
+            public boolean keyTyped(char character) {
+
+                if (!editingBackendUrl
+                        || character < 32
+                        || character == 127) {
+                    return false;
+                }
+
+                insertText(String.valueOf(character));
+
+                return true;
             }
 
             @Override
@@ -127,6 +205,25 @@ public class SettingsScreen extends ScreenAdapter {
                         70, 32
                 )) {
                     beatGuide = !beatGuide;
+                    return true;
+                }
+
+                if (inside(
+                        x, y,
+                        urlFieldX, urlFieldY,
+                        urlFieldWidth, urlFieldHeight
+                )) {
+                    editingBackendUrl = true;
+                    backendUrlSelected = true;
+                    return true;
+                }
+
+                if (inside(
+                        x, y,
+                        saveButtonX, saveButtonY,
+                        saveButtonWidth, saveButtonHeight
+                )) {
+                    saveBackendUrl();
                     return true;
                 }
 
@@ -201,7 +298,7 @@ public class SettingsScreen extends ScreenAdapter {
         height = GameViewport.HEIGHT;
 
         panelWidth = Math.min(620f, width - 50f);
-        panelHeight = Math.min(590f, height - 40f);
+        panelHeight = Math.min(680f, height - 40f);
 
         panelX = (width - panelWidth) / 2f;
         panelY = (height - panelHeight) / 2f;
@@ -213,6 +310,16 @@ public class SettingsScreen extends ScreenAdapter {
         musicSliderY = panelY + panelHeight - 220;
         sfxSliderY = panelY + panelHeight - 315;
         offsetSliderY = panelY + panelHeight - 410;
+
+        urlFieldX = panelX + 75;
+        urlFieldY = offsetSliderY - 100;
+        urlFieldWidth = 330;
+        urlFieldHeight = 34;
+
+        saveButtonX = urlFieldX + urlFieldWidth + 15;
+        saveButtonY = urlFieldY;
+        saveButtonWidth = 100;
+        saveButtonHeight = urlFieldHeight;
 
         beatToggleX = panelX + panelWidth - 150;
         beatToggleY = panelY + 90;
@@ -297,6 +404,7 @@ public class SettingsScreen extends ScreenAdapter {
         drawPanel();
         drawHeader();
         drawAudioSettings();
+        drawNetworkSettings();
         drawGameplaySettings();
         drawBackButton();
     }
@@ -554,7 +662,7 @@ public class SettingsScreen extends ScreenAdapter {
                 batch,
                 "GAMEPLAY",
                 musicSliderX,
-                beatToggleY + 70
+                urlFieldY - 34
         );
 
         font.getData().setScale(1f);
@@ -607,6 +715,203 @@ public class SettingsScreen extends ScreenAdapter {
         );
 
         shapes.end();
+    }
+
+    private void drawNetworkSettings() {
+
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+
+        shapes.setColor(0.07f, 0.06f, 0.14f, 1f);
+
+        shapes.rect(
+                urlFieldX,
+                urlFieldY,
+                urlFieldWidth,
+                urlFieldHeight
+        );
+
+        shapes.setColor(0.15f, 0.08f, 0.3f, 1f);
+
+        shapes.rect(
+                saveButtonX,
+                saveButtonY,
+                saveButtonWidth,
+                saveButtonHeight
+        );
+
+        shapes.setColor(cyan);
+
+        shapes.rect(
+                saveButtonX,
+                saveButtonY + saveButtonHeight - 3,
+                saveButtonWidth,
+                3
+        );
+
+        shapes.end();
+
+        shapes.begin(ShapeRenderer.ShapeType.Line);
+
+        shapes.setColor(editingBackendUrl ? cyan : muted);
+
+        shapes.rect(
+                urlFieldX,
+                urlFieldY,
+                urlFieldWidth,
+                urlFieldHeight
+        );
+
+        shapes.setColor(cyan);
+
+        shapes.rect(
+                saveButtonX,
+                saveButtonY,
+                saveButtonWidth,
+                saveButtonHeight
+        );
+
+        shapes.end();
+
+        batch.begin();
+
+        font.getData().setScale(1.15f);
+        font.setColor(pink);
+
+        font.draw(
+                batch,
+                "NETWORK",
+                urlFieldX,
+                urlFieldY + 56
+        );
+
+        if (!backendStatus.isEmpty()) {
+            font.getData().setScale(0.85f);
+            font.setColor(backendStatusColor);
+            layout.setText(font, backendStatus);
+            font.draw(
+                    batch,
+                    backendStatus,
+                    panelX + panelWidth - 75 - layout.width,
+                    urlFieldY + 56
+            );
+        }
+
+        if (backendUrlText.isEmpty()) {
+            font.getData().setScale(1f);
+            font.setColor(Color.LIGHT_GRAY);
+
+            font.draw(
+                    batch,
+                    "Backend URL",
+                    urlFieldX + 9,
+                    urlFieldY + 24
+            );
+        }
+
+        font.getData().setScale(0.9f);
+        font.setColor(
+                backendUrlSelected ? cyan
+                        : editingBackendUrl ? Color.WHITE
+                        : Color.LIGHT_GRAY
+        );
+
+        layout.setText(font, backendUrlText);
+
+        float textX = urlFieldX + 9;
+        float overflow = layout.width - (urlFieldWidth - 18);
+        if (overflow > 0) {
+            textX -= overflow;
+        }
+
+        font.draw(
+                batch,
+                backendUrlText,
+                textX,
+                urlFieldY + 23
+        );
+
+        if (editingBackendUrl
+                && ((int) (time * 2)) % 2 == 0) {
+            font.setColor(cyan);
+            font.draw(
+                    batch,
+                    "|",
+                    textX + layout.width + 2,
+                    urlFieldY + 23
+            );
+        }
+
+        font.getData().setScale(1f);
+        font.setColor(Color.WHITE);
+
+        layout.setText(font, "SAVE");
+
+        font.draw(
+                batch,
+                "SAVE",
+                saveButtonX + (saveButtonWidth - layout.width) / 2f,
+                saveButtonY + saveButtonHeight / 2f + 5
+        );
+
+        batch.end();
+    }
+
+    private void insertText(String text) {
+
+        String cleaned = BackendUrlSettings.sanitize(text);
+
+        if (cleaned.isEmpty()) {
+            return;
+        }
+
+        if (backendUrlSelected) {
+            backendUrlText = "";
+            backendUrlSelected = false;
+        }
+
+        int room = 120 - backendUrlText.length();
+
+        if (room > 0) {
+            backendUrlText += cleaned.length() <= room
+                    ? cleaned
+                    : cleaned.substring(0, room);
+        }
+
+        lastTypedAt = System.nanoTime();
+    }
+
+    private void saveBackendUrl() {
+
+        NeonPulseGame.BackendUrlResult result =
+                game.saveBackendUrl(backendUrlText);
+
+        backendUrlText = game.backendUrl();
+
+        switch (result) {
+
+            case CONNECTED -> {
+                editingBackendUrl = false;
+                backendUrlSelected = false;
+                backendStatus = "CONNECTED";
+                backendStatusColor = success;
+                Gdx.app.postRunnable(game::showAccount);
+            }
+
+            case UNREACHABLE -> {
+                backendStatus = "UNREACHABLE";
+                backendStatusColor = pink;
+            }
+
+            case INVALID -> {
+                backendStatus = "INVALID URL";
+                backendStatusColor = pink;
+            }
+
+            case SAVE_FAILED -> {
+                backendStatus = "SAVE FAILED";
+                backendStatusColor = pink;
+            }
+        }
     }
 
     private void drawBackButton() {
