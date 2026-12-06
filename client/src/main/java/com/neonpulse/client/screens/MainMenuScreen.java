@@ -15,8 +15,10 @@ import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.math.Vector2;
 import com.neonpulse.client.NeonPulseGame;
 import com.neonpulse.client.level.LevelData;
+import com.neonpulse.client.ui.GameViewport;
 
 public class MainMenuScreen extends ScreenAdapter {
 
@@ -135,8 +137,9 @@ public class MainMenuScreen extends ScreenAdapter {
                     return true;
                 }
 
-                float x = screenX;
-                float y = Gdx.graphics.getHeight() - screenY;
+                Vector2 point = GameViewport.unproject(screenX, screenY);
+                float x = point.x;
+                float y = point.y;
 
                 if (startButton.contains(x, y)) {
                     startGame();
@@ -172,16 +175,21 @@ public class MainMenuScreen extends ScreenAdapter {
 
     @Override
     public void resize(int width, int height) {
-        HdpiUtils.glViewport(0, 0, width, height);
-        shape.getProjectionMatrix().setToOrtho2D(0, 0, width, height);
-        shape.updateMatrices();
-        batch.getProjectionMatrix().setToOrtho2D(0, 0, width, height);
-        titleFont.getData().setScale(5f * Math.min(1f, Math.min(width / 640f, height / 720f)));
-        subtitleFont.getData().setScale(Math.min(1.15f, width / 450f));
+        GameViewport.update(width, height);
+        GameViewport.apply();
+        shape.setProjectionMatrix(GameViewport.projection());
+        batch.setProjectionMatrix(GameViewport.projection());
+        titleFont.getData().setScale(5f);
+        subtitleFont.getData().setScale(1.15f);
+        buttonFont.getData().setScale(1.35f);
     }
 
     @Override
     public void render(float delta) {
+
+        GameViewport.apply();
+        shape.setProjectionMatrix(GameViewport.projection());
+        batch.setProjectionMatrix(GameViewport.projection());
 
         time += Math.min(delta, 0.05f);
 
@@ -226,8 +234,8 @@ public class MainMenuScreen extends ScreenAdapter {
 
     private void drawBackground() {
 
-        float width = Gdx.graphics.getWidth();
-        float height = Gdx.graphics.getHeight();
+        float width = GameViewport.WIDTH;
+        float height = GameViewport.HEIGHT;
 
         shape.begin(ShapeRenderer.ShapeType.Line);
 
@@ -258,8 +266,8 @@ public class MainMenuScreen extends ScreenAdapter {
 
     private void drawTitle() {
 
-        float width = Gdx.graphics.getWidth();
-        float height = Gdx.graphics.getHeight();
+        float width = GameViewport.WIDTH;
+        float height = GameViewport.HEIGHT;
 
         batch.begin();
 
@@ -318,8 +326,8 @@ public class MainMenuScreen extends ScreenAdapter {
 
     private void drawMenuButtons() {
 
-        float width = Gdx.graphics.getWidth();
-        float height = Gdx.graphics.getHeight();
+        float width = GameViewport.WIDTH;
+        float height = GameViewport.HEIGHT;
 
         float buttonWidth = Math.min(300, width - 24);
         float buttonHeight = Math.min(52, height * 0.09f);
@@ -424,7 +432,7 @@ public class MainMenuScreen extends ScreenAdapter {
 
     private void drawFooter() {
 
-        float width = Gdx.graphics.getWidth();
+        float width = GameViewport.WIDTH;
 
         batch.begin();
 
@@ -447,8 +455,8 @@ public class MainMenuScreen extends ScreenAdapter {
 
     private void drawTransition(float alpha) {
 
-        float width = Gdx.graphics.getWidth();
-        float height = Gdx.graphics.getHeight();
+        float width = GameViewport.WIDTH;
+        float height = GameViewport.HEIGHT;
 
         Gdx.gl.glEnable(GL20.GL_BLEND);
 

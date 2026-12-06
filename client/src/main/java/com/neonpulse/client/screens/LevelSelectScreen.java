@@ -13,11 +13,14 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.math.Vector2;
 import com.neonpulse.client.level.LevelData;
+import com.neonpulse.client.level.StageCatalog;
 import com.neonpulse.client.progression.ProgressionManager;
 import com.neonpulse.client.rhythm.JudgementStrategy;
 import com.neonpulse.client.rhythm.StandardJudgementStrategy;
 import com.neonpulse.client.rhythm.StrictJudgementStrategy;
+import com.neonpulse.client.ui.GameViewport;
 
 public class LevelSelectScreen extends ScreenAdapter {
 
@@ -47,24 +50,6 @@ public class LevelSelectScreen extends ScreenAdapter {
 
     private final Color muted =
             new Color(0.55f, 0.62f, 0.75f, 1f);
-
-    private final String[] levelNames = {
-            "NEON CITY",
-            "CYBER RUSH",
-            "PULSE DIMENSION"
-    };
-
-    private final String[] difficulties = {
-            "EASY",
-            "NORMAL",
-            "HARD"
-    };
-
-    private final String[] descriptions = {
-            "Start your rhythm journey.",
-            "Challenge your timing and reflexes.",
-            "Master the ultimate rhythm challenge."
-    };
 
     private final Color[] levelColors = {
             cyan,
@@ -151,6 +136,12 @@ public class LevelSelectScreen extends ScreenAdapter {
                     return true;
                 }
 
+                if (keycode == Input.Keys.NUM_3) {
+                    selectedLevel = Math.min(2,
+                            ProgressionManager.getMaxUnlockedLevel());
+                    return true;
+                }
+
                 if (keycode == Input.Keys.TAB ||
                         keycode == Input.Keys.UP ||
                         keycode == Input.Keys.DOWN) {
@@ -183,8 +174,9 @@ public class LevelSelectScreen extends ScreenAdapter {
 
                 if (transitioning) return true;
 
-                float x = screenX;
-                float y = Gdx.graphics.getHeight() - screenY;
+                Vector2 point = GameViewport.unproject(screenX, screenY);
+                float x = point.x;
+                float y = point.y;
 
                 for (int i = 0; i < levelCards.length; i++) {
 
@@ -220,7 +212,19 @@ public class LevelSelectScreen extends ScreenAdapter {
     }
 
     @Override
+    public void resize(int width, int height) {
+        GameViewport.update(width, height);
+        GameViewport.apply();
+        shape.setProjectionMatrix(GameViewport.projection());
+        batch.setProjectionMatrix(GameViewport.projection());
+    }
+
+    @Override
     public void render(float delta) {
+
+        GameViewport.apply();
+        shape.setProjectionMatrix(GameViewport.projection());
+        batch.setProjectionMatrix(GameViewport.projection());
 
         Gdx.gl.glClearColor(
                 background.r,
@@ -258,8 +262,8 @@ public class LevelSelectScreen extends ScreenAdapter {
 
     private void drawBackground() {
 
-        float width = Gdx.graphics.getWidth();
-        float height = Gdx.graphics.getHeight();
+        float width = GameViewport.WIDTH;
+        float height = GameViewport.HEIGHT;
 
         shape.begin(ShapeRenderer.ShapeType.Line);
 
@@ -278,8 +282,8 @@ public class LevelSelectScreen extends ScreenAdapter {
 
     private void drawHeader() {
 
-        float width = Gdx.graphics.getWidth();
-        float height = Gdx.graphics.getHeight();
+        float width = GameViewport.WIDTH;
+        float height = GameViewport.HEIGHT;
 
         batch.begin();
 
@@ -314,8 +318,8 @@ public class LevelSelectScreen extends ScreenAdapter {
 
     private void drawLevelCards() {
 
-        float width = Gdx.graphics.getWidth();
-        float height = Gdx.graphics.getHeight();
+        float width = GameViewport.WIDTH;
+        float height = GameViewport.HEIGHT;
 
         float cardWidth = Math.min(250f, width * 0.27f);
         float cardHeight = 205f;
@@ -340,6 +344,7 @@ public class LevelSelectScreen extends ScreenAdapter {
             boolean selected = selectedLevel == i;
 
             Color accent = levelColors[i];
+            StageCatalog.Stage stage = StageCatalog.stage(i);
 
             shape.begin(ShapeRenderer.ShapeType.Filled);
 
@@ -391,11 +396,11 @@ public class LevelSelectScreen extends ScreenAdapter {
 
             font.setColor(Color.WHITE);
 
-            layout.setText(font, levelNames[i]);
+            layout.setText(font, stage.name());
 
             font.draw(
                     batch,
-                    levelNames[i],
+                    stage.name(),
                     x + 18,
                     y + cardHeight - 82
             );
@@ -406,7 +411,7 @@ public class LevelSelectScreen extends ScreenAdapter {
 
             smallFont.draw(
                     batch,
-                    difficulties[i],
+                    stage.difficulty(),
                     x + 18,
                     y + 62
             );
@@ -423,7 +428,7 @@ public class LevelSelectScreen extends ScreenAdapter {
 
             smallFont.draw(
                     batch,
-                    descriptions[i],
+                    stage.description(),
                     x + 18,
                     y + 32
             );
@@ -446,8 +451,8 @@ public class LevelSelectScreen extends ScreenAdapter {
 
     private void drawSelectedInformation() {
 
-        float width = Gdx.graphics.getWidth();
-        float height = Gdx.graphics.getHeight();
+        float width = GameViewport.WIDTH;
+        float height = GameViewport.HEIGHT;
 
         float centerX = width / 2f;
 
@@ -468,7 +473,7 @@ public class LevelSelectScreen extends ScreenAdapter {
 
         font.setColor(levelColors[selectedLevel]);
 
-        String selectedName = levelNames[selectedLevel];
+        String selectedName = StageCatalog.stage(selectedLevel).name();
 
         layout.setText(font, selectedName);
 
@@ -482,7 +487,7 @@ public class LevelSelectScreen extends ScreenAdapter {
         JudgementStrategy strategy = createStrategy();
         smallFont.setColor(muted);
         String bpmInfo = Math.round(
-                GameplayScreen.normalizedConfig(selectedLevel).getBpm()) + " BPM  |  " +
+                StageCatalog.stage(selectedLevel).song().getBpm()) + " BPM  |  " +
                 String.format(java.util.Locale.US, "%.3f",
                         strategy.getGoodWindowMs() / 1000f) +
                 "s GOOD WINDOW";
@@ -516,8 +521,8 @@ public class LevelSelectScreen extends ScreenAdapter {
 
     private void drawButtons() {
 
-        float width = Gdx.graphics.getWidth();
-        float height = Gdx.graphics.getHeight();
+        float width = GameViewport.WIDTH;
+        float height = GameViewport.HEIGHT;
 
         float playWidth = 230f;
         float playHeight = 48f;
@@ -586,7 +591,7 @@ public class LevelSelectScreen extends ScreenAdapter {
 
         smallFont.setColor(muted);
 
-        String instruction = "1/2 STAGE     TAB MODE     ARROWS SELECT     ENTER PLAY     ESC BACK";
+        String instruction = "1/2/3 STAGE     TAB MODE     ARROWS SELECT     ENTER PLAY     ESC BACK";
 
         layout.setText(smallFont, instruction);
 
@@ -669,8 +674,8 @@ public class LevelSelectScreen extends ScreenAdapter {
         shape.rect(
                 0,
                 0,
-                Gdx.graphics.getWidth(),
-                Gdx.graphics.getHeight()
+                GameViewport.WIDTH,
+                GameViewport.HEIGHT
         );
 
         shape.end();
@@ -679,8 +684,7 @@ public class LevelSelectScreen extends ScreenAdapter {
     }
 
     private LevelData createStageLevel() {
-        return LevelData.createStageLevel(
-                GameplayScreen.normalizedConfig(selectedLevel));
+        return StageCatalog.levelFor(selectedLevel);
     }
 
     private JudgementStrategy createStrategy() {

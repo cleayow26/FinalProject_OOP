@@ -1,4 +1,3 @@
-
 package com.neonpulse.client.ui;
 
 import com.badlogic.gdx.Gdx;
@@ -9,27 +8,48 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Rectangle;
+import com.neonpulse.client.gameplay.GameplaySnapshot;
+import com.neonpulse.client.rhythm.Judgement;
+import com.neonpulse.client.rhythm.JudgementResult;
+import com.neonpulse.client.rhythm.JudgementStrategy;
 
+import java.util.Locale;
+
+/**
+ * Single in-game HUD. Score, combo, progress, timing feedback, judgement
+ * popups and the pause control all live here so the gameplay screen never
+ * draws a second overlapping HUD.
+ */
 public class GameplayHud {
 
     private ShapeRenderer shapes;
     private SpriteBatch batch;
     private BitmapFont font;
     private BitmapFont titleFont;
+    private BitmapFont smallFont;
     private GlyphLayout layout;
 
     private int score = 0;
     private int combo = 0;
-    private int maxCombo = 0;
 
     private float progress = 0f;
     private float beatPhase = 0f;
 
-    private String judgement = "";
-    private Color judgementColor = Color.WHITE.cpy();
+    private String stageName = "";
+    private int bar = 1;
+    private int beatInBar = 1;
+    private float bpm = 120f;
+    private String strategyName = "";
+    private float offsetMs = 0f;
+    private float accuracy = 100f;
 
-    private float judgementTimer = 0f;
-    private final float judgementDuration = 0.65f;
+    private JudgementStrategy strategy;
+    private float secondsPerBeat = 0.5f;
+    private JudgementResult hitResult;
+    private float hitAlpha = 0f;
+
+    private final Rectangle pauseButton = new Rectangle();
 
     private boolean disposed = false;
 
@@ -60,114 +80,85 @@ public class GameplayHud {
 
         font = new BitmapFont();
         titleFont = new BitmapFont();
+        smallFont = new BitmapFont();
 
         font.getData().setScale(1.1f);
         titleFont.getData().setScale(1.5f);
+        smallFont.getData().setScale(0.8f);
 
         layout = new GlyphLayout();
     }
 
-    public void setScore(int score) {
-        this.score = Math.max(0, score);
+    public Rectangle getPauseButtonBounds() {
+        return pauseButton;
     }
 
-    public void addScore(int amount) {
-        score = Math.max(0, score + amount);
-    }
-
-    public void setCombo(int combo) {
-        this.combo = Math.max(0, combo);
-        maxCombo = Math.max(maxCombo, this.combo);
-    }
-
-    public void resetCombo() {
-        combo = 0;
-    }
-
-    public void setProgress(float progress) {
-        this.progress = MathUtils.clamp(progress, 0f, 1f);
-    }
-
-    public void setBeatPhase(float phase) {
-        beatPhase = MathUtils.clamp(phase, 0f, 1f);
-    }
-
-    public void showJudgement(String judgement) {
-        this.judgement = judgement;
-        judgementTimer = judgementDuration;
-
-        switch (judgement.toUpperCase()) {
-            case "PERFECT":
-                judgementColor = gold.cpy();
-                break;
-            case "GREAT":
-                judgementColor = green.cpy();
-                break;
-            case "GOOD":
-                judgementColor = cyan.cpy();
-                break;
-            case "MISS":
-                judgementColor = red.cpy();
-                break;
-            default:
-                judgementColor = Color.WHITE.cpy();
-                break;
-        }
-    }
-
-    public void update(float delta) {
-        if (judgementTimer > 0f) {
-            judgementTimer = Math.max(0f, judgementTimer - delta);
-        }
-    }
-
-    public int getScore() {
-        return score;
-    }
-
-    public int getCombo() {
-        return combo;
-    }
-
-    public int getMaxCombo() {
-        return maxCombo;
-    }
-
-    public void render() {
-        if (disposed) return;
-
-        float width = Gdx.graphics.getWidth();
-        float height = Gdx.graphics.getHeight();
-
-        batch.getProjectionMatrix().setToOrtho2D(
-                0, 0, width, height
+    public void updateLayout() {
+        // Keep the pause control inside the combo panel so it cannot
+        // collide with the stats or hint lines.
+        pauseButton.set(
+                GameViewport.WIDTH - 76f,
+                GameViewport.HEIGHT - 90f,
+                46f,
+                36f
         );
+    }
 
-        shapes.setProjectionMatrix(batch.getProjectionMatrix());
+    public void render(GameplaySnapshot snapshot) {
+        if (disposed) {
+            return;
+        }
+
+        apply(snapshot);
+
+        float width = GameViewport.WIDTH;
+        float height = GameViewport.HEIGHT;
+
+        batch.setProjectionMatrix(GameViewport.projection());
+        shapes.setProjectionMatrix(GameViewport.projection());
+
+        updateLayout();
 
         drawPanels(width, height);
         drawProgress(width);
-        drawBeatVisualizer(width, height);
+        drawTimingBar(width);
         drawText(width, height);
+        drawPauseButton();
         drawJudgement(width, height);
     }
 
-    private void drawPanels(float width, float height) {
+    private void apply(GameplaySnapshot snapshot) {
+        if (snapshot == null) {
+            return;
+        }
+        score = snapshot.score();
+        combo = snapshot.combo();
+        progress = MathUtils.clamp(snapshot.progress(), 0f, 1f);
+        beatPhase = MathUtils.clamp(snapshot.beatPhase(), 0f, 1f);
+        stageName = snapshot.stageName() == null ? "" : snapshot.stageName();
+        bar = Math.max(1, snapshot.bar());
+        beatInBar = Math.max(1, snapshot.beatInBar());
+        bpm = snapshot.bpm() > 0f ? snapshot.bpm() : 120f;
+        strategyName = snapshot.strategyName() == null ? "" : snapshot.strategyName();
+        offsetMs = snapshot.offsetMs();
+        accuracy = MathUtils.clamp(snapshot.accuracy(), 0f, 100f);
+        strategy = snapshot.strategy();
+        secondsPerBeat = Math.max(0.05f, snapshot.secondsPerBeat());
+        hitResult = snapshot.hitResult();
+        hitAlpha = MathUtils.clamp(snapshot.hitAlpha(), 0f, 1f);
+    }
 
+    private void drawPanels(float width, float height) {
         shapes.begin(ShapeRenderer.ShapeType.Filled);
 
-        // Score panel
         shapes.setColor(panel);
         shapes.rect(20, height - 100, 205, 80);
-
-        // Combo panel
         shapes.rect(width - 225, height - 100, 205, 80);
 
         shapes.end();
 
         shapes.begin(ShapeRenderer.ShapeType.Line);
 
-        // Neon borders
         shapes.setColor(purple);
         shapes.rect(20, height - 100, 205, 80);
 
@@ -178,11 +169,10 @@ public class GameplayHud {
     }
 
     private void drawProgress(float width) {
-
-        float barWidth = width - 100;
-        float x = 50;
-        float y = 35;
-        float barHeight = 9;
+        float barWidth = width - 60f;
+        float x = 30f;
+        float y = 22f;
+        float barHeight = 6f;
 
         shapes.begin(ShapeRenderer.ShapeType.Filled);
 
@@ -202,45 +192,79 @@ public class GameplayHud {
         shapes.end();
     }
 
-    private void drawBeatVisualizer(float width, float height) {
+    private void drawTimingBar(float width) {
+        if (strategy == null) {
+            return;
+        }
 
-        float centerX = width / 2f;
-        float centerY = height - 135f;
+        float barWidth = Math.min(520f, width - 80f);
+        float barHeight = 18f;
+        float barX = (width - barWidth) / 2f;
+        float barY = 64f;
+        float centerX = barX + barWidth / 2f;
+        float halfBar = barWidth / 2f;
 
-        float pulse = 1f - beatPhase;
-        float radius = 18f + pulse * 24f;
+        float maxBarMs = Math.max(
+                strategy.getMissWindowMs(),
+                secondsPerBeat * 500f
+        );
+
+        float pulse = MathUtils.clamp(1f - beatPhase, 0f, 1f);
+        pulse = pulse * pulse * pulse;
+
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
 
         shapes.begin(ShapeRenderer.ShapeType.Filled);
 
-        shapes.setColor(panel);
-        shapes.circle(centerX, centerY, 32f);
+        shapes.setColor(0.06f, 0.04f, 0.14f, 0.9f);
+        shapes.rect(barX, barY, barWidth, barHeight);
 
-        shapes.setColor(purple);
-        shapes.circle(centerX, centerY, 7f);
+        float goodHalfPx = (strategy.getGoodWindowMs() / maxBarMs) * halfBar;
+        shapes.setColor(0.3f, 0.85f, 0.35f, 0.20f);
+        shapes.rect(centerX - goodHalfPx, barY, goodHalfPx * 2f, barHeight);
+
+        float perfectHalfPx = (strategy.getPerfectWindowMs() / maxBarMs) * halfBar;
+        shapes.setColor(0f, 0.9f, 1f, 0.30f + pulse * 0.20f);
+        shapes.rect(centerX - perfectHalfPx, barY, perfectHalfPx * 2f, barHeight);
+
+        for (int i = 0; i < 2; i++) {
+            float beatsRemaining = (1f - beatPhase) + i;
+            float norm = beatsRemaining / 2f;
+            float offset = norm * halfBar;
+            float alpha = 1f - norm * 0.65f;
+            float tickW = 4f + (1f - norm) * 3f;
+
+            shapes.setColor(0f, 0.9f, 1f, alpha);
+            shapes.rect(centerX - offset - tickW / 2f, barY - 4f, tickW, barHeight + 8f);
+            shapes.rect(centerX + offset - tickW / 2f, barY - 4f, tickW, barHeight + 8f);
+        }
+
+        float receptorW = 4f + pulse * 6f;
+        shapes.setColor(1f, 0.95f, 0.4f, 0.95f);
+        shapes.rect(centerX - receptorW / 2f, barY - 6f, receptorW, barHeight + 12f);
+
+        if (hitResult != null && hitAlpha > 0f) {
+            float clampedMs = MathUtils.clamp(
+                    hitResult.signedOffsetMs(),
+                    -maxBarMs,
+                    maxBarMs
+            );
+            float hitX = centerX + (clampedMs / maxBarMs) * halfBar;
+            Color color = colourFor(hitResult);
+
+            shapes.setColor(color.r, color.g, color.b, hitAlpha);
+            shapes.rect(hitX - 3f, barY - 8f, 6f, barHeight + 16f);
+        }
 
         shapes.end();
-
-        shapes.begin(ShapeRenderer.ShapeType.Line);
-
-        shapes.setColor(cyan);
-        shapes.circle(centerX, centerY, 32f);
-
-        shapes.setColor(
-                purple.r,
-                purple.g,
-                purple.b,
-                0.4f + pulse * 0.6f
-        );
-
-        shapes.circle(centerX, centerY, radius);
-
-        shapes.end();
+        Gdx.gl.glDisable(GL20.GL_BLEND);
     }
 
     private void drawText(float width, float height) {
-
         batch.begin();
 
+        font.getData().setScale(1.1f);
         font.setColor(muted);
         font.draw(batch, "TOTAL SCORE", 38, height - 42);
         font.draw(batch, "CURRENT COMBO", width - 207, height - 42);
@@ -248,7 +272,7 @@ public class GameplayHud {
         titleFont.setColor(Color.WHITE);
         titleFont.draw(
                 batch,
-                String.format("%06d", score),
+                String.format(Locale.US, "%06d", score),
                 38,
                 height - 77
         );
@@ -261,62 +285,104 @@ public class GameplayHud {
                 height - 77
         );
 
+        font.getData().setScale(1.2f);
+        font.setColor(Color.WHITE);
+        String title = "NEON PULSE - " + stageName;
+        layout.setText(font, title);
+        font.draw(batch, title, (width - layout.width) / 2f, height - 50f);
+
+        font.getData().setScale(0.9f);
+        font.setColor(cyan);
+        String stats = String.format(
+                Locale.US,
+                "BAR %d.%d | ACC %.1f%% | MODE %s | BPM %.0f | OFFSET %+.0fms",
+                bar,
+                beatInBar,
+                accuracy,
+                strategyName,
+                bpm,
+                offsetMs
+        );
+        layout.setText(font, stats);
+        font.draw(batch, stats, (width - layout.width) / 2f, height - 122f);
+
+        smallFont.getData().setScale(0.8f);
+        smallFont.setColor(muted);
+        String hint = "SPACE: JUMP ON BEAT | ESC: PAUSE | R: RESTART"
+                + " | L: STAGE SELECT | M: MENU | 1/2: MODE | [/]: OFFSET";
+        layout.setText(smallFont, hint);
+        smallFont.draw(batch, hint, (width - layout.width) / 2f, height - 144f);
+
+        font.getData().setScale(0.85f);
         font.setColor(muted);
-        font.draw(batch, "LEVEL PROGRESS", 50, 62);
+        font.draw(batch, "LEVEL PROGRESS", 30, 50);
 
         font.setColor(Color.WHITE);
-        font.draw(
+        String percentage = Math.round(progress * 100f) + "%";
+        layout.setText(font, percentage);
+        font.draw(batch, percentage, width - 30f - layout.width, 50);
+
+        smallFont.getData().setScale(0.75f);
+        smallFont.setColor(muted);
+        String timingLabel = "BEAT TIMING";
+        layout.setText(smallFont, timingLabel);
+        smallFont.draw(
                 batch,
-                Math.round(progress * 100) + "%",
-                width - 85,
-                62
+                timingLabel,
+                (width - layout.width) / 2f,
+                116f
         );
 
         batch.end();
     }
 
-    private void drawJudgement(float width, float height) {
+    private void drawPauseButton() {
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        shapes.setColor(0.35f, 0.12f, 0.55f, 1f);
+        shapes.rect(
+                pauseButton.x,
+                pauseButton.y,
+                pauseButton.width,
+                pauseButton.height
+        );
+        shapes.end();
 
-        if (judgementTimer <= 0f || judgement.isEmpty()) {
+        batch.begin();
+        font.getData().setScale(1.1f);
+        font.setColor(Color.WHITE);
+        layout.setText(font, "II");
+        font.draw(
+                batch,
+                "II",
+                pauseButton.x + (pauseButton.width - layout.width) / 2f,
+                pauseButton.y + (pauseButton.height + layout.height) / 2f
+        );
+        batch.end();
+    }
+
+    private void drawJudgement(float width, float height) {
+        if (hitResult == null || hitAlpha <= 0f) {
             return;
         }
 
-        float elapsed = judgementDuration - judgementTimer;
-        float progress = elapsed / judgementDuration;
-
+        float elapsed = 1f - hitAlpha;
         float scale;
-
-        if (progress < 0.2f) {
-            scale = MathUtils.lerp(
-                    0.7f,
-                    1.4f,
-                    progress / 0.2f
-            );
+        if (elapsed < 0.2f) {
+            scale = MathUtils.lerp(0.7f, 1.4f, elapsed / 0.2f);
         } else {
             scale = MathUtils.lerp(
                     1.4f,
                     1f,
-                    MathUtils.clamp(
-                            (progress - 0.2f) / 0.8f,
-                            0f,
-                            1f
-                    )
+                    MathUtils.clamp((elapsed - 0.2f) / 0.8f, 0f, 1f)
             );
         }
 
-        float alpha = 1f;
-
-        if (progress > 0.55f) {
-            alpha = 1f - (progress - 0.55f) / 0.45f;
-        }
-
-        alpha = MathUtils.clamp(alpha, 0f, 1f);
+        float rise = elapsed * 28f;
+        Color baseColor = colourFor(hitResult);
 
         float shakeX = 0f;
-
-        if (judgement.equalsIgnoreCase("MISS")) {
-            shakeX = MathUtils.sin(elapsed * 45f)
-                    * 7f * (1f - progress);
+        if (hitResult.judgement() == Judgement.MISS && hitResult.scored()) {
+            shakeX = MathUtils.sin(elapsed * 45f) * 7f * (1f - elapsed);
         }
 
         float oldScaleX = titleFont.getData().scaleX;
@@ -325,28 +391,50 @@ public class GameplayHud {
         batch.begin();
 
         titleFont.getData().setScale(scale);
-        titleFont.setColor(
-                judgementColor.r,
-                judgementColor.g,
-                judgementColor.b,
-                alpha
+        titleFont.setColor(baseColor.r, baseColor.g, baseColor.b, hitAlpha);
+        String label = hitResult.getHeaderLabel();
+        layout.setText(titleFont, label);
+        titleFont.draw(
+                batch,
+                label,
+                (width - layout.width) / 2f + shakeX,
+                height * 0.72f + rise
         );
 
-        layout.setText(titleFont, judgement);
-
-        float x = (width - layout.width) / 2f + shakeX;
-        float y = height / 2f;
-
-        titleFont.draw(batch, judgement, x, y);
+        font.getData().setScale(1.05f);
+        font.setColor(1f, 1f, 1f, hitAlpha * 0.9f);
+        String timing = hitResult.getTimingLabel();
+        layout.setText(font, timing);
+        font.draw(
+                batch,
+                timing,
+                (width - layout.width) / 2f,
+                height * 0.72f - 28f + rise
+        );
 
         titleFont.getData().setScale(oldScaleX, oldScaleY);
 
         batch.end();
     }
 
-    public void dispose() {
+    private Color colourFor(JudgementResult result) {
+        if (result.isPenalty()) {
+            return Color.ORANGE;
+        }
+        if (!result.scored()) {
+            return Color.LIGHT_GRAY;
+        }
+        return switch (result.judgement()) {
+            case PERFECT -> gold;
+            case GOOD -> green;
+            case MISS -> red;
+        };
+    }
 
-        if (disposed) return;
+    public void dispose() {
+        if (disposed) {
+            return;
+        }
 
         disposed = true;
 
@@ -354,5 +442,6 @@ public class GameplayHud {
         batch.dispose();
         font.dispose();
         titleFont.dispose();
+        smallFont.dispose();
     }
 }

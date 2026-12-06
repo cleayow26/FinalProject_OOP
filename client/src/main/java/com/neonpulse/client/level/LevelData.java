@@ -1,14 +1,22 @@
 package com.neonpulse.client.level;
 
-import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.math.Rectangle;
 import com.neonpulse.client.systems.SongConfig;
 import com.neonpulse.game.Obstacle;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
+/**
+ * Immutable chart data for one stage.
+ *
+ * <p>Every cue, spike and platform start is quantized to a whole beat. A jump
+ * cue sits on a beat and its spike sits exactly one beat later, at the apex of
+ * the two-beat jump. This keeps the chart free of syncopated spike placement.</p>
+ */
 public final class LevelData {
 
     public static final float GROUND_Y = 90f;
@@ -21,47 +29,9 @@ public final class LevelData {
     public static final float SPIKE_WIDTH = 35f;
     public static final float SPIKE_HEIGHT = 55f;
 
-    public static final class DifficultyConfig {
-        public final String levelName;
-        public final String difficulty;
-        public final int bpm;
-        public final float perfectWindow;
-        public final float greatWindow;
-        public final float goodWindow;
-        public final float cameraSpeed;
-
-        private DifficultyConfig(String levelName, String difficulty, int bpm,
-                                 float perfectWindow, float greatWindow,
-                                 float goodWindow, float cameraSpeed) {
-            this.levelName = levelName;
-            this.difficulty = difficulty;
-            this.bpm = bpm;
-            this.perfectWindow = perfectWindow;
-            this.greatWindow = greatWindow;
-            this.goodWindow = goodWindow;
-            this.cameraSpeed = cameraSpeed;
-        }
-
-        public float getBeatInterval() {
-            return 60f / bpm;
-        }
-    }
-
-    private static final DifficultyConfig[] DIFFICULTIES = {
-            new DifficultyConfig("NEON CITY", "EASY", 90, 0.12f, 0.20f, 0.28f, 135f),
-            new DifficultyConfig("CYBER RUSH", "NORMAL", 120, 0.08f, 0.15f, 0.22f, 150f),
-            new DifficultyConfig("PULSE DIMENSION", "HARD", 150, 0.05f, 0.10f, 0.16f, 170f)
-    };
-
-    public static DifficultyConfig getDifficulty(int levelIndex) {
-        if (levelIndex < 0 || levelIndex >= DIFFICULTIES.length) {
-            return DIFFICULTIES[1];
-        }
-        return DIFFICULTIES[levelIndex];
-    }
-
     private static final float SPIKE_INSET_X = 10f;
     private static final float SPIKE_INSET_TOP = 10f;
+    private static final float BEAT_EPSILON = 0.0001f;
 
     private final SongConfig config;
     private final List<Obstacle> platforms;
@@ -121,40 +91,49 @@ public final class LevelData {
     public List<Rectangle> getSpikeVisuals() { return spikeVisuals; }
     public List<BeatCue> getBeatCues() { return beatCues; }
 
+    /**
+     * Builds a chart from three whole-bar sections:
+     * <ul>
+     *   <li>double jump bar (cues on beats 1 and 3),</li>
+     *   <li>platform bar (ground jump, then a platform jump over a spike),</li>
+     *   <li>single jump bar (cue on beat 2).</li>
+     * </ul>
+     *
+     * <p>The sequence repeats until the song's last playable bar. Every
+     * generated value is a whole beat, so no section can introduce a
+     * fractional/syncopated cue.</p>
+     */
     public static LevelData createStageLevel(SongConfig config) {
-        Builder b = new Builder(config);
+        Builder builder = new Builder(config);
         int start = (int) Math.ceil(config.getStartBar());
         int lastPlayableBar = (int) Math.floor(config.getEndBar()) - 1;
 
         int bar = start + 1;
+        int section = 0;
         while (bar <= lastPlayableBar) {
-            int phrase = ((bar - (start + 1)) / 2) % 3;
-
-            if (phrase == 0) {
-                b.addSpikeForJumpAt(bar, 1f);
-                b.addSpikeForJumpAt(bar, 3f);
-                bar++;
-            } else if (phrase == 1) {
-                b.addBeatCueAt(bar, 1f, GROUND_Y);
-                b.addPlatformAt(bar, 1.65f, 1.75f, 90f);
-                if (bar + 1 <= lastPlayableBar) {
-                    b.addPlatformJumpCueAt(bar, 3f, 90f);
-                    b.addPlatformAt(bar, 3.65f, 1.75f, 165f);
-                    b.addPlatformJumpCueAt(bar + 1, 1f, 165f);
-                    b.addSpikeForJumpAt(bar + 1, 3f);
+            switch (section % 3) {
+                case 0 -> {
+                    builder.addDoubleJumpBar(bar);
+                    bar++;
                 }
-                bar += 2;
-            } else {
-                b.addSpikeForJumpAt(bar, 1f);
-                b.addSpikeForJumpAt(bar, 3f);
-                if (bar + 1 <= lastPlayableBar) {
-                    b.addSpikeForJumpAt(bar + 1, 2f);
+                case 1 -> {
+                    if (bar + 1 <= lastPlayableBar) {
+                        builder.addPlatformBar(bar);
+                        bar += 2;
+                    } else {
+                        builder.addDoubleJumpBar(bar);
+                        bar++;
+                    }
                 }
-                bar += 2;
+                default -> {
+                    builder.addSingleJumpBar(bar);
+                    bar++;
+                }
             }
+            section++;
         }
 
-        return b.build();
+        return builder.build();
     }
 
     public static class Builder {
@@ -173,10 +152,50 @@ public final class LevelData {
             return PLAYER_X + PLAYER_SIZE / 2f + beat * config.getPixelsPerBeat();
         }
 
-        public Builder addSpikeForJumpAt(int bar, float beatInBar) {
-            float jumpBeat = config.barBeatToBeat(bar, beatInBar);
-            addBeatCue(jumpBeat, GROUND_Y);
-            addSpikeAtBeat(jumpBeat + config.getJumpDurationBeats() * 0.5f, GROUND_Y);
+        /** One cue on beat 1 and one on beat 3. Spikes sit one beat later. */
+        public Builder addDoubleJumpBar(int bar) {
+            addJump(bar, 1);
+            addJump(bar, 3);
+            return this;
+        }
+
+        /** One cue on beat 2, giving the chart a short breath. */
+        public Builder addSingleJumpBar(int bar) {
+            addJump(bar, 2);
+            return this;
+        }
+
+        /**
+         * Ground jump onto a platform, then a platform jump over a spike.
+         * The platform lasts five beats so the landing and take-off stay on
+         * whole beats.
+         */
+        public Builder addPlatformBar(int bar) {
+            float platformStart = config.barBeatToBeat(bar, 1);
+            addBeatCue(platformStart, GROUND_Y);
+            addPlatform(platformStart, 5f, 90f);
+
+            float platformTop = GROUND_Y + 90f + PLATFORM_HEIGHT;
+            float takeOffBeat = config.barBeatToBeat(bar, 4);
+            addBeatCue(takeOffBeat, platformTop);
+            addSpikeAtBeat(
+                    takeOffBeat + config.getJumpDurationBeats() / 2f,
+                    platformTop
+            );
+            return this;
+        }
+
+        /**
+         * A jump is charted on a whole beat. With a two-beat jump the spike
+         * lands precisely on the next whole beat (the jump apex).
+         */
+        public Builder addJump(int bar, int beatInBar) {
+            float cueBeat = config.barBeatToBeat(bar, beatInBar);
+            addBeatCue(cueBeat, GROUND_Y);
+            addSpikeAtBeat(
+                    cueBeat + config.getJumpDurationBeats() / 2f,
+                    GROUND_Y
+            );
             return this;
         }
 
@@ -185,6 +204,7 @@ public final class LevelData {
         }
 
         public Builder addSpikeAtBeat(float centerBeat, float baseY) {
+            requireWholeBeat(centerBeat);
             float visualX = beatToWorldX(centerBeat) - SPIKE_WIDTH / 2f;
             spikeVisuals.add(new Rectangle(visualX, baseY, SPIKE_WIDTH, SPIKE_HEIGHT));
             spikes.add(new Obstacle(
@@ -197,11 +217,28 @@ public final class LevelData {
             return this;
         }
 
-        public Builder addPlatformAt(int startBar, float startBeatInBar, float lengthBeats, float elevationAboveGround) {
-            return addPlatform(config.barBeatToBeat(startBar, startBeatInBar), lengthBeats, elevationAboveGround);
+        public Builder addPlatformAt(
+                int startBar,
+                float startBeatInBar,
+                float lengthBeats,
+                float elevationAboveGround
+        ) {
+            return addPlatform(
+                    config.barBeatToBeat(startBar, startBeatInBar),
+                    lengthBeats,
+                    elevationAboveGround
+            );
         }
 
-        public Builder addPlatform(float startBeat, float lengthBeats, float elevationAboveGround) {
+        public Builder addPlatform(
+                float startBeat,
+                float lengthBeats,
+                float elevationAboveGround
+        ) {
+            requireWholeBeat(startBeat);
+            if (lengthBeats <= 0f) {
+                throw new IllegalArgumentException("Platform length must be positive");
+            }
             float x = beatToWorldX(startBeat);
             float width = lengthBeats * config.getPixelsPerBeat();
             float y = GROUND_Y + elevationAboveGround;
@@ -209,15 +246,12 @@ public final class LevelData {
             return this;
         }
 
-        public Builder addPlatformJumpCueAt(int bar, float beatInBar, float platformElevation) {
-            return addBeatCue(config.barBeatToBeat(bar, beatInBar), GROUND_Y + platformElevation + PLATFORM_HEIGHT);
-        }
-
         public Builder addBeatCueAt(int bar, float beatInBar, float y) {
             return addBeatCue(config.barBeatToBeat(bar, beatInBar), y);
         }
 
         public Builder addBeatCue(float beat, float y) {
+            requireWholeBeat(beat);
             beatCues.add(new BeatCue(
                     beat,
                     config.beatToBarNumber(beat),
@@ -228,39 +262,41 @@ public final class LevelData {
             return this;
         }
 
-        private void validateTrajectories() {
-            float airtime = Math.max(0.25f, config.getJumpDurationSeconds());
-            float gravity = 8f * JUMP_HEIGHT / (airtime * airtime);
-            float v0 = 4f * JUMP_HEIGHT / airtime;
-            float speedX = config.getPixelsPerBeat() / config.getSecondsPerBeat();
-            float step = 1f / 120f;
+        private void requireWholeBeat(float beat) {
+            if (Math.abs(beat - Math.round(beat)) > BEAT_EPSILON) {
+                throw new IllegalArgumentException(
+                        "Chart is not quantized to a whole beat: " + beat
+                );
+            }
+        }
 
-            Rectangle simBox = new Rectangle();
+        private void validateChart() {
+            Set<Long> cueBeats = new HashSet<>();
             for (BeatCue cue : beatCues) {
-                float x = cue.getWorldX() - PLAYER_SIZE / 2f;
-                float y = cue.getY();
-                float vy = v0;
+                long key = Math.round(cue.getBeat());
+                if (!cueBeats.add(key)) {
+                    throw new IllegalStateException(
+                            "Duplicate beat cue at beat " + key
+                    );
+                }
+            }
 
-                for (float t = step; t <= airtime * 1.4f; t += step) {
-                    x += speedX * step;
-                    y += vy * step - 0.5f * gravity * step * step;
-                    vy -= gravity * step;
-                    if (y <= GROUND_Y) {
-                        break;
-                    }
-                    simBox.set(x, y, PLAYER_SIZE, PLAYER_SIZE);
-                    for (Obstacle spike : spikes) {
-                        if (spike.collidesWith(simBox) && Gdx.app != null) {
-                            Gdx.app.error("LevelData",
-                                    "Trajectory clash detected on cue at Bar " + cue.getBar() + "." + (int) cue.getBeatInBar());
-                        }
-                    }
+            Set<Long> spikeBeats = new HashSet<>();
+            for (Rectangle spike : spikeVisuals) {
+                float centerX = spike.x + spike.width / 2f;
+                float beat = (centerX - PLAYER_X - PLAYER_SIZE / 2f)
+                        / config.getPixelsPerBeat();
+                long key = Math.round(beat);
+                if (!spikeBeats.add(key)) {
+                    throw new IllegalStateException(
+                            "Duplicate spike at beat " + key
+                    );
                 }
             }
         }
 
         public LevelData build() {
-            validateTrajectories();
+            validateChart();
             return new LevelData(config, platforms, spikes, spikeVisuals, beatCues);
         }
     }

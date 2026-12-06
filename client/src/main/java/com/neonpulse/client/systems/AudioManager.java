@@ -134,6 +134,7 @@ public class AudioManager {
     public void init() {
         registerMusic("bgm_stage1", "Music/stage1.ogg");
         registerMusic("bgm_stage2", "Music/stage2.ogg");
+        registerMusic("bgm_stage3", "Music/secret.ogg");
 
         // Placeholder
         registerSound("sfx_die", "");
