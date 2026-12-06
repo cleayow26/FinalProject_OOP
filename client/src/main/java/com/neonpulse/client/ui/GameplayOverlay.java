@@ -32,6 +32,11 @@ public final class GameplayOverlay {
     private static final float BUTTON_WIDTH = 260f;
     private static final float BUTTON_HEIGHT = 46f;
 
+    // Button row offsets from the screen's vertical centre. Shared by
+    // rendering and hit testing so the two can never drift apart.
+    private static final float[] PAUSED_ROWS = {22f, -35f, -92f, -149f};
+    private static final float[] RESULT_ROWS = {20f, -45f, -110f, -175f};
+
     private final ShapeRenderer shapes;
     private final SpriteBatch batch;
     private final BitmapFont font;
@@ -64,10 +69,10 @@ public final class GameplayOverlay {
         drawPanel(width / 2f - 180f, height / 2f - 175f, 360f, 355f);
         drawTitle("PAUSED", height / 2f + 135f, width);
 
-        drawButton("RESUME", height / 2f + 22f, cyan, width);
-        drawButton("RESTART", height / 2f - 35f, magenta, width);
-        drawButton("STAGE SELECT", height / 2f - 92f, yellow, width);
-        drawButton("MAIN MENU", height / 2f - 149f, purple, width);
+        drawButton("RESUME", height / 2f + PAUSED_ROWS[0], cyan, width);
+        drawButton("RESTART", height / 2f + PAUSED_ROWS[1], magenta, width);
+        drawButton("STAGE SELECT", height / 2f + PAUSED_ROWS[2], yellow, width);
+        drawButton("MAIN MENU", height / 2f + PAUSED_ROWS[3], purple, width);
     }
 
     public void renderComplete(RunSummary summary) {
@@ -106,10 +111,10 @@ public final class GameplayOverlay {
                 width
         );
 
-        drawButton("VIEW RESULTS", height / 2f + 45f, cyan, width);
-        drawButton("RETRY", height / 2f - 20f, magenta, width);
-        drawButton("STAGE SELECT", height / 2f - 85f, yellow, width);
-        drawButton("MAIN MENU", height / 2f - 150f, purple, width);
+        drawButton("VIEW RESULTS", height / 2f + RESULT_ROWS[0], cyan, width);
+        drawButton("RETRY", height / 2f + RESULT_ROWS[1], magenta, width);
+        drawButton("STAGE SELECT", height / 2f + RESULT_ROWS[2], yellow, width);
+        drawButton("MAIN MENU", height / 2f + RESULT_ROWS[3], purple, width);
     }
 
     public void renderGameOver(RunSummary summary) {
@@ -141,10 +146,10 @@ public final class GameplayOverlay {
                 width
         );
 
-        drawButton("SAVE SCORE", height / 2f + 45f, cyan, width);
-        drawButton("RETRY", height / 2f - 20f, magenta, width);
-        drawButton("STAGE SELECT", height / 2f - 85f, yellow, width);
-        drawButton("MAIN MENU", height / 2f - 150f, purple, width);
+        drawButton("SAVE SCORE", height / 2f + RESULT_ROWS[0], cyan, width);
+        drawButton("RETRY", height / 2f + RESULT_ROWS[1], magenta, width);
+        drawButton("STAGE SELECT", height / 2f + RESULT_ROWS[2], yellow, width);
+        drawButton("MAIN MENU", height / 2f + RESULT_ROWS[3], purple, width);
     }
 
     /**
@@ -155,52 +160,41 @@ public final class GameplayOverlay {
         float height = GameViewport.HEIGHT;
 
         return switch (mode) {
-            case PAUSED -> {
-                if (insideButton(x, y, height / 2f + 22f, width)) {
-                    yield Action.RESUME;
-                }
-                if (insideButton(x, y, height / 2f - 35f, width)) {
-                    yield Action.RESTART;
-                }
-                if (insideButton(x, y, height / 2f - 92f, width)) {
-                    yield Action.LEVEL_SELECT;
-                }
-                if (insideButton(x, y, height / 2f - 149f, width)) {
-                    yield Action.MENU;
-                }
-                yield Action.NONE;
-            }
-            case LEVEL_COMPLETE -> {
-                if (insideButton(x, y, height / 2f + 45f, width)) {
-                    yield Action.RESULTS;
-                }
-                if (insideButton(x, y, height / 2f - 20f, width)) {
-                    yield Action.RESTART;
-                }
-                if (insideButton(x, y, height / 2f - 85f, width)) {
-                    yield Action.LEVEL_SELECT;
-                }
-                if (insideButton(x, y, height / 2f - 150f, width)) {
-                    yield Action.MENU;
-                }
-                yield Action.NONE;
-            }
-            case GAME_OVER -> {
-                if (insideButton(x, y, height / 2f + 45f, width)) {
-                    yield Action.RESULTS;
-                }
-                if (insideButton(x, y, height / 2f - 20f, width)) {
-                    yield Action.RESTART;
-                }
-                if (insideButton(x, y, height / 2f - 85f, width)) {
-                    yield Action.LEVEL_SELECT;
-                }
-                if (insideButton(x, y, height / 2f - 150f, width)) {
-                    yield Action.MENU;
-                }
-                yield Action.NONE;
-            }
+            case PAUSED -> hitTestRows(
+                    x, y, height, width, PAUSED_ROWS,
+                    new Action[]{
+                            Action.RESUME,
+                            Action.RESTART,
+                            Action.LEVEL_SELECT,
+                            Action.MENU
+                    }
+            );
+            case LEVEL_COMPLETE, GAME_OVER -> hitTestRows(
+                    x, y, height, width, RESULT_ROWS,
+                    new Action[]{
+                            Action.RESULTS,
+                            Action.RESTART,
+                            Action.LEVEL_SELECT,
+                            Action.MENU
+                    }
+            );
         };
+    }
+
+    private Action hitTestRows(
+            float x,
+            float y,
+            float height,
+            float screenWidth,
+            float[] rows,
+            Action[] actions
+    ) {
+        for (int i = 0; i < rows.length; i++) {
+            if (insideButton(x, y, height / 2f + rows[i], screenWidth)) {
+                return actions[i];
+            }
+        }
+        return Action.NONE;
     }
 
     private boolean insideButton(float x, float y, float buttonY, float screenWidth) {
