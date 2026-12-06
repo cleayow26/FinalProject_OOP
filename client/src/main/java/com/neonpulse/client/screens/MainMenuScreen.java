@@ -50,6 +50,7 @@ public class MainMenuScreen extends ScreenAdapter {
     private final Rectangle startButton = new Rectangle();
     private final Rectangle leaderboardButton = new Rectangle();
     private final Rectangle settingsButton = new Rectangle();
+    private final Rectangle signOutButton = new Rectangle();
     private final Rectangle exitButton = new Rectangle();
 
     private static final float TRANSITION_DURATION = 0.3f;
@@ -106,6 +107,11 @@ public class MainMenuScreen extends ScreenAdapter {
                     return true;
                 }
 
+                if (keycode == Input.Keys.NUM_4) {
+                    signOut();
+                    return true;
+                }
+
                 if (keycode == Input.Keys.ESCAPE) {
                     exitGame();
                     return true;
@@ -140,6 +146,11 @@ public class MainMenuScreen extends ScreenAdapter {
 
                 if (settingsButton.contains(x, y)) {
                     openSettings();
+                    return true;
+                }
+
+                if (signOutButton.contains(x, y)) {
+                    signOut();
                     return true;
                 }
 
@@ -976,9 +987,16 @@ public class MainMenuScreen extends ScreenAdapter {
                 buttonHeight
         );
 
-        exitButton.set(
+        signOutButton.set(
                 x,
                 firstY - (buttonHeight + gap) * 3,
+                buttonWidth,
+                buttonHeight
+        );
+
+        exitButton.set(
+                x,
+                firstY - (buttonHeight + gap) * 4,
                 buttonWidth,
                 buttonHeight
         );
@@ -986,6 +1004,11 @@ public class MainMenuScreen extends ScreenAdapter {
         drawButton(startButton, "START GAME", cyan);
         drawButton(leaderboardButton, "LEADERBOARD", purple);
         drawButton(settingsButton, "SETTINGS", cyan);
+        drawButton(
+                signOutButton,
+                "SIGN OUT",
+                game.isBackendConnected() ? cyan : muted
+        );
         drawButton(exitButton, "EXIT", pink);
     }
 
@@ -1069,7 +1092,7 @@ public class MainMenuScreen extends ScreenAdapter {
         subtitleFont.setColor(muted);
 
         String footer =
-                "1 START GAME     2 LEADERBOARD     3 SETTINGS     ESC EXIT";
+                "1 START GAME     2 LEADERBOARD     3 SETTINGS     4 SIGN OUT     ESC EXIT";
 
         layout.setText(subtitleFont, footer);
 
@@ -1145,6 +1168,13 @@ public class MainMenuScreen extends ScreenAdapter {
         startTransition(
                 () -> game.setScreen(new SettingsScreen(game))
         );
+    }
+
+    private void signOut() {
+        if (!game.isBackendConnected()) {
+            return;
+        }
+        startTransition(game::signOut);
     }
 
     private void exitGame() {
