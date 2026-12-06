@@ -19,6 +19,10 @@ public final class DesktopDataPaths {
         return dataDirectory().resolve("scores.sqlite3");
     }
 
+    public static Path settingsFile() {
+        return dataDirectory().resolve("settings.properties");
+    }
+
     private static Path dataDirectory() {
         String override = System.getenv(DATA_DIR_ENV);
         if (override != null) {

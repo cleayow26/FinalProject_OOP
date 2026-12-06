@@ -4,6 +4,9 @@ package com.neonpulse.client;
 import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Screen;
 import com.neonpulse.client.backend.AuthGateway;
+import com.neonpulse.client.backend.BackendHealth;
+import com.neonpulse.client.backend.BackendUrlSettings;
+import com.neonpulse.client.backend.HttpBackendAdapter;
 import com.neonpulse.client.backend.ScoreGateway;
 import com.neonpulse.client.backend.TokenStore;
 import com.neonpulse.client.model.PlayerAccount;
@@ -16,26 +19,85 @@ import com.neonpulse.client.screens.MainMenuScreen;
 import com.neonpulse.client.screens.ScorePanelScreen;
 import com.neonpulse.client.systems.AudioManager;
 
+import java.io.IOException;
 import java.util.concurrent.CompletableFuture;
 
 public class NeonPulseGame extends Game {
+
+    public enum BackendUrlResult {
+        CONNECTED,
+        UNREACHABLE,
+        INVALID,
+        SAVE_FAILED
+    }
+
     private final ScoreGateway scores;
-    private final AuthGateway auth;
     private final TokenStore tokens;
+    private final BackendUrlSettings urlSettings;
+    private AuthGateway auth;
+    private String backendUrl;
     private PlayerAccount account;
 
-    public NeonPulseGame(ScoreGateway scores, AuthGateway auth, TokenStore tokens) {
+    public NeonPulseGame(
+            ScoreGateway scores,
+            AuthGateway auth,
+            TokenStore tokens,
+            BackendUrlSettings urlSettings,
+            String backendUrl
+    ) {
         this.scores = scores;
         this.auth = auth;
         this.tokens = tokens;
+        this.urlSettings = urlSettings;
+        this.backendUrl = backendUrl;
     }
 
     public ScoreGateway scores() {
         return scores;
     }
 
+    public String backendUrl() {
+        return backendUrl;
+    }
+
     public boolean isBackendConnected() {
         return auth != null;
+    }
+
+    /**
+     * Validates, persists and applies a new backend URL.
+     *
+     * <p>A reachable backend installs a fresh {@link HttpBackendAdapter} and
+     * clears the old session; an unreachable one leaves the game offline but
+     * keeps the saved URL for the next launch.
+     */
+    public BackendUrlResult saveBackendUrl(String raw) {
+        String normalized;
+        try {
+            normalized = BackendUrlSettings.normalize(raw);
+        } catch (IllegalArgumentException e) {
+            return BackendUrlResult.INVALID;
+        }
+        try {
+            urlSettings.save(normalized);
+        } catch (IOException e) {
+            return BackendUrlResult.SAVE_FAILED;
+        }
+        backendUrl = normalized;
+        account = null;
+        tokens.clear();
+        auth = BackendHealth.isAvailable(normalized)
+                ? new HttpBackendAdapter(normalized, tokens)
+                : null;
+        return auth != null ? BackendUrlResult.CONNECTED : BackendUrlResult.UNREACHABLE;
+    }
+
+    public void showAccount() {
+        if (auth == null) {
+            showMenu();
+            return;
+        }
+        changeScreen(new AccountScreen(this));
     }
 
     public PlayerAccount account() {
