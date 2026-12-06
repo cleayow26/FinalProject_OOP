@@ -74,13 +74,9 @@ public class GameplayHud {
         shapes = new ShapeRenderer();
         batch = new SpriteBatch();
 
-        font = new BitmapFont();
-        titleFont = new BitmapFont();
-        smallFont = new BitmapFont();
-
-        font.getData().setScale(1.1f);
-        titleFont.getData().setScale(1.5f);
-        smallFont.getData().setScale(0.8f);
+        font = Fonts.get(1.1f);
+        titleFont = Fonts.get(1.5f);
+        smallFont = Fonts.get(0.8f);
 
         layout = new GlyphLayout();
     }
@@ -259,7 +255,7 @@ public class GameplayHud {
     private void drawText(float width, float height) {
         batch.begin();
 
-        font.getData().setScale(1.1f);
+        font = Fonts.get(1.1f);
         font.setColor(muted);
         font.draw(batch, "TOTAL SCORE", 38, height - 42);
         font.draw(batch, "CURRENT COMBO", width - 207, height - 42);
@@ -280,13 +276,13 @@ public class GameplayHud {
                 height - 77
         );
 
-        font.getData().setScale(1.2f);
+        font = Fonts.get(1.2f);
         font.setColor(Color.WHITE);
         String title = "NEON PULSE - " + stageName;
         layout.setText(font, title);
         font.draw(batch, title, (width - layout.width) / 2f, height - 50f);
 
-        font.getData().setScale(0.9f);
+        font = Fonts.get(0.9f);
         font.setColor(cyan);
         String stats = String.format(
                 Locale.US,
@@ -301,14 +297,14 @@ public class GameplayHud {
         layout.setText(font, stats);
         font.draw(batch, stats, (width - layout.width) / 2f, height - 122f);
 
-        smallFont.getData().setScale(0.8f);
+        smallFont = Fonts.get(0.8f);
         smallFont.setColor(muted);
         String hint = "SPACE: JUMP ON BEAT | ESC: PAUSE | R: RESTART"
                 + " | L: STAGE SELECT | M: MENU | 1/2: MODE | [/]: OFFSET";
         layout.setText(smallFont, hint);
         smallFont.draw(batch, hint, (width - layout.width) / 2f, height - 144f);
 
-        font.getData().setScale(0.85f);
+        font = Fonts.get(0.85f);
         font.setColor(muted);
         font.draw(batch, "LEVEL PROGRESS", 30, 50);
 
@@ -317,7 +313,7 @@ public class GameplayHud {
         layout.setText(font, percentage);
         font.draw(batch, percentage, width - 30f - layout.width, 50);
 
-        smallFont.getData().setScale(0.75f);
+        smallFont = Fonts.get(0.75f);
         smallFont.setColor(muted);
         String timingLabel = "BEAT TIMING";
         layout.setText(smallFont, timingLabel);
@@ -343,7 +339,7 @@ public class GameplayHud {
         shapes.end();
 
         batch.begin();
-        font.getData().setScale(1.1f);
+        font = Fonts.get(1.1f);
         font.setColor(Color.WHITE);
         layout.setText(font, "II");
         font.draw(
@@ -380,23 +376,23 @@ public class GameplayHud {
             shakeX = MathUtils.sin(elapsed * 45f) * 7f * (1f - elapsed);
         }
 
-        float oldScaleX = titleFont.getData().scaleX;
-        float oldScaleY = titleFont.getData().scaleY;
+        BitmapFont judgementFont = Fonts.get(2.1f);
+
+        judgementFont.getData().setScale(1.5f * scale / 2.1f);
 
         batch.begin();
 
-        titleFont.getData().setScale(scale);
-        titleFont.setColor(baseColor.r, baseColor.g, baseColor.b, hitAlpha);
+        judgementFont.setColor(baseColor.r, baseColor.g, baseColor.b, hitAlpha);
         String label = hitResult.getHeaderLabel();
-        layout.setText(titleFont, label);
-        titleFont.draw(
+        layout.setText(judgementFont, label);
+        judgementFont.draw(
                 batch,
                 label,
                 (width - layout.width) / 2f + shakeX,
                 height * 0.72f + rise
         );
 
-        font.getData().setScale(1.05f);
+        font = Fonts.get(1.05f);
         font.setColor(1f, 1f, 1f, hitAlpha * 0.9f);
         String timing = hitResult.getTimingLabel();
         layout.setText(font, timing);
@@ -407,7 +403,7 @@ public class GameplayHud {
                 height * 0.72f - 28f + rise
         );
 
-        titleFont.getData().setScale(oldScaleX, oldScaleY);
+        judgementFont.getData().setScale(1f);
 
         batch.end();
     }
@@ -435,8 +431,5 @@ public class GameplayHud {
 
         shapes.dispose();
         batch.dispose();
-        font.dispose();
-        titleFont.dispose();
-        smallFont.dispose();
     }
 }

@@ -13,6 +13,7 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Vector2;
+import com.neonpulse.client.ui.Fonts;
 import com.neonpulse.client.ui.GameViewport;
 
 public class SettingsScreen extends ScreenAdapter {
@@ -81,7 +82,7 @@ public class SettingsScreen extends ScreenAdapter {
 
         shapes = new ShapeRenderer();
         batch = new SpriteBatch();
-        font = new BitmapFont();
+        font = Fonts.get(1f);
         layout = new GlyphLayout();
 
         updateLayout();
@@ -380,7 +381,7 @@ public class SettingsScreen extends ScreenAdapter {
 
         batch.begin();
 
-        font.getData().setScale(2.7f);
+        font = Fonts.get(2.7f);
         font.setColor(cyan);
 
         drawCentered(
@@ -388,7 +389,7 @@ public class SettingsScreen extends ScreenAdapter {
                 panelY + panelHeight - 85
         );
 
-        font.getData().setScale(0.9f);
+        font = Fonts.get(0.9f);
         font.setColor(Color.LIGHT_GRAY);
 
         drawCentered(
@@ -416,7 +417,7 @@ public class SettingsScreen extends ScreenAdapter {
 
         batch.begin();
 
-        font.getData().setScale(1.3f);
+        font = Fonts.get(1.3f);
         font.setColor(pink);
 
         font.draw(
@@ -427,7 +428,7 @@ public class SettingsScreen extends ScreenAdapter {
         );
 
         font.setColor(Color.WHITE);
-        font.getData().setScale(1.05f);
+        font = Fonts.get(1.05f);
 
         font.draw(
                 batch,
@@ -443,7 +444,7 @@ public class SettingsScreen extends ScreenAdapter {
                 sfxSliderY + 32
         );
 
-        font.getData().setScale(0.95f);
+        font = Fonts.get(0.95f);
         font.setColor(Color.LIGHT_GRAY);
 
         font.draw(
@@ -453,7 +454,7 @@ public class SettingsScreen extends ScreenAdapter {
                 offsetSliderY + 50
         );
 
-        font.getData().setScale(0.9f);
+        font = Fonts.get(0.9f);
         font.setColor(cyan);
 
         String offsetText =
@@ -524,7 +525,7 @@ public class SettingsScreen extends ScreenAdapter {
 
         batch.begin();
 
-        font.getData().setScale(0.85f);
+        font = Fonts.get(0.85f);
         font.setColor(Color.LIGHT_GRAY);
 
         String percentage = String.format(
@@ -546,7 +547,7 @@ public class SettingsScreen extends ScreenAdapter {
 
         batch.begin();
 
-        font.getData().setScale(1.15f);
+        font = Fonts.get(1.15f);
         font.setColor(pink);
 
         font.draw(
@@ -556,7 +557,7 @@ public class SettingsScreen extends ScreenAdapter {
                 beatToggleY + 70
         );
 
-        font.getData().setScale(1f);
+        font = Fonts.get(1f);
         font.setColor(Color.WHITE);
 
         font.draw(
@@ -566,7 +567,7 @@ public class SettingsScreen extends ScreenAdapter {
                 beatToggleY + 20
         );
 
-        font.getData().setScale(0.8f);
+        font = Fonts.get(0.8f);
         font.setColor(Color.LIGHT_GRAY);
 
         font.draw(
@@ -634,7 +635,7 @@ public class SettingsScreen extends ScreenAdapter {
 
         batch.begin();
 
-        font.getData().setScale(1.1f);
+        font = Fonts.get(1.1f);
         font.setColor(Color.WHITE);
 
         drawCentered(
@@ -687,6 +688,5 @@ public class SettingsScreen extends ScreenAdapter {
 
         if (shapes != null) shapes.dispose();
         if (batch != null) batch.dispose();
-        if (font != null) font.dispose();
     }
 }

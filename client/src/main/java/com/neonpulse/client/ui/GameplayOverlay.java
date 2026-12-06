@@ -48,7 +48,7 @@ public final class GameplayOverlay {
     public GameplayOverlay() {
         shapes = new ShapeRenderer();
         batch = new SpriteBatch();
-        font = new BitmapFont();
+        font = Fonts.get(1.2f);
         layout = new GlyphLayout();
     }
 
@@ -243,7 +243,6 @@ public final class GameplayOverlay {
         shapes.end();
 
         batch.begin();
-        font.getData().setScale(1.2f);
         font.setColor(Color.WHITE);
         layout.setText(font, text);
         font.draw(
@@ -266,11 +265,12 @@ public final class GameplayOverlay {
             float scale,
             float screenWidth
     ) {
+        BitmapFont textFont = Fonts.get(scale);
+
         batch.begin();
-        font.getData().setScale(scale);
-        font.setColor(color);
-        layout.setText(font, text);
-        font.draw(batch, text, (screenWidth - layout.width) / 2f, y);
+        textFont.setColor(color);
+        layout.setText(textFont, text);
+        textFont.draw(batch, text, (screenWidth - layout.width) / 2f, y);
         batch.end();
     }
 
@@ -282,6 +282,5 @@ public final class GameplayOverlay {
 
         shapes.dispose();
         batch.dispose();
-        font.dispose();
     }
 }

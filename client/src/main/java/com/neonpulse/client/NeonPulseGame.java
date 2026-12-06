@@ -15,6 +15,7 @@ import com.neonpulse.client.screens.GameplayScreen;
 import com.neonpulse.client.screens.MainMenuScreen;
 import com.neonpulse.client.screens.ScorePanelScreen;
 import com.neonpulse.client.systems.AudioManager;
+import com.neonpulse.client.ui.Fonts;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -106,6 +107,7 @@ public class NeonPulseGame extends Game {
         if (getScreen() != null) {
             getScreen().dispose();
         }
+        Fonts.dispose();
         tokens.clear();
     }
     

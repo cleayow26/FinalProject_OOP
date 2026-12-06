@@ -22,6 +22,7 @@ import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
+import com.neonpulse.client.ui.Fonts;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -48,7 +49,7 @@ abstract class DesktopPanelScreen extends ScreenAdapter {
     @Override
     public final void show() {
         stage = new Stage(new FitViewport(800, 540));
-        font = new BitmapFont();
+        font = Fonts.get(1f);
         Pixmap color = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
         color.setColor(Color.WHITE);
         color.fill();
@@ -170,9 +171,7 @@ abstract class DesktopPanelScreen extends ScreenAdapter {
     }
 
     protected final Label label(String text, Color color, float scale) {
-        Label label = new Label(text, new Label.LabelStyle(font, color));
-        label.setFontScale(scale);
-        return label;
+        return new Label(text, new Label.LabelStyle(Fonts.get(scale), color));
     }
 
     protected final String readable(String text) {
@@ -225,6 +224,5 @@ abstract class DesktopPanelScreen extends ScreenAdapter {
         disposed = true;
         stage.dispose();
         pixel.dispose();
-        font.dispose();
     }
 }

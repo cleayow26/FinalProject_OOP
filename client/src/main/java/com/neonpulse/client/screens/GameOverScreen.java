@@ -17,6 +17,7 @@ import com.badlogic.gdx.math.Vector2;
 import com.neonpulse.client.progression.ProgressionManager;
 import com.neonpulse.client.rhythm.JudgementStrategy;
 import com.neonpulse.client.rhythm.StandardJudgementStrategy;
+import com.neonpulse.client.ui.Fonts;
 import com.neonpulse.client.ui.GameViewport;
 
 public class GameOverScreen extends ScreenAdapter {
@@ -154,17 +155,13 @@ public class GameOverScreen extends ScreenAdapter {
         shapes = new ShapeRenderer();
         batch = new SpriteBatch();
 
-        titleFont = new BitmapFont();
-        titleFont.getData().setScale(2.5f);
+        titleFont = Fonts.get(2.5f);
 
-        scoreFont = new BitmapFont();
-        scoreFont.getData().setScale(2.5f);
+        scoreFont = Fonts.get(2.5f);
 
-        font = new BitmapFont();
-        font.getData().setScale(1.05f);
+        font = Fonts.get(1.05f);
 
-        smallFont = new BitmapFont();
-        smallFont.getData().setScale(0.85f);
+        smallFont = Fonts.get(0.85f);
 
         layout = new GlyphLayout();
 
@@ -648,10 +645,5 @@ public class GameOverScreen extends ScreenAdapter {
 
         if (shapes != null) shapes.dispose();
         if (batch != null) batch.dispose();
-
-        if (titleFont != null) titleFont.dispose();
-        if (scoreFont != null) scoreFont.dispose();
-        if (font != null) font.dispose();
-        if (smallFont != null) smallFont.dispose();
     }
 }

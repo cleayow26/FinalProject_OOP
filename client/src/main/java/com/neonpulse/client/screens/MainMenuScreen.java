@@ -18,6 +18,7 @@ import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.neonpulse.client.NeonPulseGame;
 import com.neonpulse.client.level.LevelData;
+import com.neonpulse.client.ui.Fonts;
 import com.neonpulse.client.ui.GameViewport;
 
 public class MainMenuScreen extends ScreenAdapter {
@@ -75,14 +76,11 @@ public class MainMenuScreen extends ScreenAdapter {
         shape = new ShapeRenderer();
         batch = new SpriteBatch();
 
-        titleFont = new BitmapFont();
-        titleFont.getData().setScale(5f);
+        titleFont = Fonts.get(5f);
 
-        subtitleFont = new BitmapFont();
-        subtitleFont.getData().setScale(1.15f);
+        subtitleFont = Fonts.get(1.15f);
 
-        buttonFont = new BitmapFont();
-        buttonFont.getData().setScale(1.35f);
+        buttonFont = Fonts.get(1.35f);
 
         layout = new GlyphLayout();
 
@@ -179,9 +177,6 @@ public class MainMenuScreen extends ScreenAdapter {
         GameViewport.apply();
         shape.setProjectionMatrix(GameViewport.projection());
         batch.setProjectionMatrix(GameViewport.projection());
-        titleFont.getData().setScale(5f);
-        subtitleFont.getData().setScale(1.15f);
-        buttonFont.getData().setScale(1.35f);
     }
 
     @Override
@@ -527,9 +522,5 @@ public class MainMenuScreen extends ScreenAdapter {
 
         if (shape != null) shape.dispose();
         if (batch != null) batch.dispose();
-
-        if (titleFont != null) titleFont.dispose();
-        if (subtitleFont != null) subtitleFont.dispose();
-        if (buttonFont != null) buttonFont.dispose();
     }
 }
