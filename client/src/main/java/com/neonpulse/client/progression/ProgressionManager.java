@@ -3,10 +3,7 @@ package com.neonpulse.client.progression;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Preferences;
 
-/**
- * Stores the highest unlocked level locally on this device.
- * Level indices are zero-based: 0 = Neon City, 1 = Cyber Rush, 2 = Pulse Dimension.
- */
+
 public final class ProgressionManager {
     private static final String PREFERENCES_NAME = "neon_pulse_progress";
     private static final String KEY_MAX_UNLOCKED = "max_unlocked_level";
@@ -36,7 +33,6 @@ public final class ProgressionManager {
         }
     }
 
-    // Useful during development when you want to reset progression.
     public static void resetProgress() {
         Preferences preferences = Gdx.app.getPreferences(PREFERENCES_NAME);
         preferences.putInteger(KEY_MAX_UNLOCKED, 0);
