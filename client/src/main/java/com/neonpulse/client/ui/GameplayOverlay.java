@@ -11,12 +11,7 @@ import com.neonpulse.client.gameplay.RunSummary;
 
 import java.util.Locale;
 
-/**
- * Pause, complete and game-over overlays.
- *
- * <p>The overlay owns both its drawing and its hit testing, so the screen only
- * reacts to a semantic {@link Action} instead of duplicating button geometry.</p>
- */
+
 public final class GameplayOverlay {
 
     public enum Mode {

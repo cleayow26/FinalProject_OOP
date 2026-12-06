@@ -16,11 +16,7 @@ import com.neonpulse.client.rhythm.JudgementStrategy;
 
 import java.util.Locale;
 
-/**
- * Single in-game HUD. Score, combo, progress, timing feedback, judgement
- * popups and the pause control all live here so the gameplay screen never
- * draws a second overlapping HUD.
- */
+
 public class GameplayHud {
 
     private ShapeRenderer shapes;
@@ -94,8 +90,7 @@ public class GameplayHud {
     }
 
     public void updateLayout() {
-        // Keep the pause control inside the combo panel so it cannot
-        // collide with the stats or hint lines.
+
         pauseButton.set(
                 GameViewport.WIDTH - 76f,
                 GameViewport.HEIGHT - 90f,

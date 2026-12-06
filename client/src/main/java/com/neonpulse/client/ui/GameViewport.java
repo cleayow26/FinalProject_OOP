@@ -5,14 +5,6 @@ import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 
-/**
- * Design-space viewport shared by every hand-drawn screen.
- *
- * <p>Screens draw in a fixed 1280x720 coordinate system. {@link FitViewport}
- * scales that system uniformly and adds letterbox space when the window has a
- * different aspect ratio, so shapes and text keep their proportions instead of
- * being stretched.</p>
- */
 public final class GameViewport {
 
     public static final float WIDTH = 1280f;
@@ -38,10 +30,7 @@ public final class GameViewport {
         return CAMERA.combined;
     }
 
-    /**
-     * Converts a raw window touch/click into the shared design space.
-     * The returned vector is reused, so read its values immediately.
-     */
+
     public static Vector2 unproject(int screenX, int screenY) {
         POINT.set(screenX, screenY);
         return VIEWPORT.unproject(POINT);

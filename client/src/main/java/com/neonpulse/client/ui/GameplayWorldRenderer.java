@@ -6,10 +6,6 @@ import com.neonpulse.client.level.LevelData;
 import com.neonpulse.client.level.LevelRenderer;
 import com.neonpulse.client.objects.player.Player;
 
-/**
- * Draws only the world layer: background grid, level geometry and player.
- * HUD and overlays have their own renderers.
- */
 public final class GameplayWorldRenderer {
 
     private final ShapeRenderer shapes;
