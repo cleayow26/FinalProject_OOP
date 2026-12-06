@@ -7,11 +7,7 @@ import com.neonpulse.client.model.RunTally;
 
 import java.util.List;
 
-public interface BackendGateway {
-    PlayerAccount register(String username, String password);
-
-    PlayerAccount login(String username, String password);
-
+public interface ScoreGateway {
     RunResult submitRun(PlayerAccount account, RunTally tally);
 
     List<LeaderboardRow> getLeaderboard(int limit);

@@ -19,13 +19,6 @@ import com.neonpulse.client.ui.GameplayHud;
 import com.neonpulse.client.ui.GameplayOverlay;
 import com.neonpulse.client.ui.GameplayWorldRenderer;
 
-/**
- * Lifecycle and rendering shell for one run.
- *
- * <p>Game rules live in {@link GameplaySession}, input in
- * {@link GameplayInputController}, drawing in the world/HUD/overlay renderers.
- * This screen now only wires those collaborators together.</p>
- */
 public class GameplayScreen extends ScreenAdapter {
 
     private static final float RESULTS_DELAY_SECONDS = 2.0f;
