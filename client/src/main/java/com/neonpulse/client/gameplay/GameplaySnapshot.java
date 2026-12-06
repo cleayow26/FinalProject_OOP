@@ -3,10 +3,7 @@ package com.neonpulse.client.gameplay;
 import com.neonpulse.client.rhythm.JudgementResult;
 import com.neonpulse.client.rhythm.JudgementStrategy;
 
-/**
- * Immutable read model passed from the gameplay session to the HUD.
- * The HUD never reaches back into player, score or judgement internals.
- */
+
 public record GameplaySnapshot(
         int score,
         int combo,

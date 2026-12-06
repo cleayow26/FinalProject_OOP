@@ -33,7 +33,6 @@ public final class ProgressionManager {
         }
     }
 
-    // Useful during development when you want to reset progression.
     public static void resetProgress() {
         Preferences preferences = Gdx.app.getPreferences(PREFERENCES_NAME);
         preferences.putInteger(KEY_MAX_UNLOCKED, 0);

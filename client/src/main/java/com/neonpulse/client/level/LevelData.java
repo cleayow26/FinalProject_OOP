@@ -10,13 +10,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Immutable chart data for one stage.
- *
- * <p>Every cue, spike and platform start is quantized to a whole beat. A jump
- * cue sits on a beat and its spike sits exactly one beat later, at the apex of
- * the two-beat jump. This keeps the chart free of syncopated spike placement.</p>
- */
 public final class LevelData {
 
     public static final float GROUND_Y = 90f;

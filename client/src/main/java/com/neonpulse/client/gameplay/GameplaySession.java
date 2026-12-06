@@ -17,12 +17,7 @@ import com.neonpulse.game.ScoreManager;
 
 import java.util.UUID;
 
-/**
- * Owns the gameplay simulation: clock, player, judgement, score and run state.
- *
- * <p>The screen is now only a lifecycle/render shell. This is the facade that
- * keeps game rules out of the LibGDX screen class.</p>
- */
+
 public final class GameplaySession {
 
     private final int levelIndex;

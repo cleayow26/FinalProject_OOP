@@ -9,10 +9,7 @@ import com.neonpulse.client.ui.GameViewport;
 import com.neonpulse.client.ui.GameplayHud;
 import com.neonpulse.client.ui.GameplayOverlay;
 
-/**
- * Translates raw keys/touches into semantic gameplay actions.
- * The screen no longer contains a 200-line anonymous InputAdapter.
- */
+
 public final class GameplayInputController extends InputAdapter {
 
     public record Commands(
