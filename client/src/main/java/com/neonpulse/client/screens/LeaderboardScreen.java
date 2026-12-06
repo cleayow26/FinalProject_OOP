@@ -14,6 +14,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.neonpulse.client.NeonPulseGame;
+import com.neonpulse.client.ui.Fonts;
 
 public class LeaderboardScreen extends ScreenAdapter {
 
@@ -53,17 +54,13 @@ public class LeaderboardScreen extends ScreenAdapter {
         shape = new ShapeRenderer();
         batch = new SpriteBatch();
 
-        titleFont = new BitmapFont();
-        titleFont.getData().setScale(3.2f);
+        titleFont = Fonts.get(3.2f);
 
-        headerFont = new BitmapFont();
-        headerFont.getData().setScale(0.95f);
+        headerFont = Fonts.get(0.95f);
 
-        normalFont = new BitmapFont();
-        normalFont.getData().setScale(1.15f);
+        normalFont = Fonts.get(1.15f);
 
-        smallFont = new BitmapFont();
-        smallFont.getData().setScale(0.85f);
+        smallFont = Fonts.get(0.85f);
 
         layout = new GlyphLayout();
 
@@ -388,9 +385,5 @@ public class LeaderboardScreen extends ScreenAdapter {
 
         if (shape != null) shape.dispose();
         if (batch != null) batch.dispose();
-        if (titleFont != null) titleFont.dispose();
-        if (headerFont != null) headerFont.dispose();
-        if (normalFont != null) normalFont.dispose();
-        if (smallFont != null) smallFont.dispose();
     }
 }

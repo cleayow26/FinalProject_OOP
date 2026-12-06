@@ -22,6 +22,7 @@ import com.neonpulse.client.level.StageCatalog;
 import com.neonpulse.client.progression.ProgressionManager;
 import com.neonpulse.client.rhythm.StandardJudgementStrategy;
 import com.neonpulse.client.systems.SongConfig;
+import com.neonpulse.client.ui.Fonts;
 
 public class LevelSelectScreen extends ScreenAdapter {
 
@@ -121,14 +122,11 @@ public class LevelSelectScreen extends ScreenAdapter {
         shape = new ShapeRenderer();
         batch = new SpriteBatch();
 
-        titleFont = new BitmapFont();
-        titleFont.getData().setScale(3f);
+        titleFont = Fonts.get(3f);
 
-        font = new BitmapFont();
-        font.getData().setScale(1.3f);
+        font = Fonts.get(1.3f);
 
-        smallFont = new BitmapFont();
-        smallFont.getData().setScale(0.95f);
+        smallFont = Fonts.get(0.95f);
 
         layout = new GlyphLayout();
 
@@ -1285,9 +1283,5 @@ public class LevelSelectScreen extends ScreenAdapter {
 
         if (shape != null) shape.dispose();
         if (batch != null) batch.dispose();
-
-        if (titleFont != null) titleFont.dispose();
-        if (font != null) font.dispose();
-        if (smallFont != null) smallFont.dispose();
     }
 }
