@@ -1,0 +1,21 @@
+flowchart TD
+    A["Start"] --> B{"Can reach backend?"}
+    B -- "Yes" --> C["Sign-in screen"]
+    B -- "No" --> D["Main menu, no sign-in"]
+
+    C --> E["Create account or sign in"]
+    E --> F{"Accepted?"}
+    F -- "Yes" --> D
+    F -- "No" --> G["Show error, try again"]
+    G --> E
+
+    D --> H{"Pick an action"}
+    H -- "Play" --> I["Play a run"]
+    I --> J["Run ends: show result"]
+    J --> K["Save score on this device"]
+    K --> L["Show saved score"]
+    H -- "Leaderboard" --> M["Show scores on this device"]
+    H -- "Sign out" --> N{"Signed in?"}
+    N -- "Yes" --> C
+    N -- "No" --> D
+    H -- "Exit" --> O["Close game"]
