@@ -14,11 +14,15 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Vector2;
 import com.neonpulse.client.NeonPulseGame;
 import com.neonpulse.client.backend.BackendUrlSettings;
+import com.neonpulse.client.settings.GameSettings;
 import com.neonpulse.client.systems.AudioManager;
+
+import java.io.IOException;
 
 public class SettingsScreen extends ScreenAdapter {
 
     private final NeonPulseGame game;
+    private final GameSettings settings;
 
     private ShapeRenderer shapes;
     private SpriteBatch batch;
@@ -26,10 +30,6 @@ public class SettingsScreen extends ScreenAdapter {
     private GlyphLayout layout;
 
     private final AudioManager audio = AudioManager.getInstance();
-
-    // Shared settings values
-    public static float rhythmOffset = 0f;
-    public static boolean beatGuide = true;
 
     private float time = 0f;
 
@@ -98,6 +98,7 @@ public class SettingsScreen extends ScreenAdapter {
 
     public SettingsScreen(NeonPulseGame game) {
         this.game = game;
+        this.settings = game.settings();
     }
 
     @Override
@@ -203,7 +204,8 @@ public class SettingsScreen extends ScreenAdapter {
                         beatToggleX, beatToggleY,
                         70, 32
                 )) {
-                    beatGuide = !beatGuide;
+                    settings.setBeatGuide(!settings.beatGuide());
+                    saveSettings();
                     return true;
                 }
 
@@ -287,6 +289,8 @@ public class SettingsScreen extends ScreenAdapter {
                 draggingSfx = false;
                 draggingOffset = false;
 
+                saveSettings();
+
                 return true;
             }
         });
@@ -359,15 +363,17 @@ public class SettingsScreen extends ScreenAdapter {
         switch (type) {
 
             case "music":
+                settings.setMusicVolume(value);
                 audio.setMusicVolume(value);
                 break;
 
             case "sfx":
+                settings.setSfxVolume(value);
                 audio.setSfxVolume(value);
                 break;
 
             case "offset":
-                rhythmOffset = -100f + value * 200f;
+                settings.setRhythmOffset(-100f + value * 200f);
                 break;
         }
     }
@@ -560,7 +566,7 @@ public class SettingsScreen extends ScreenAdapter {
         font.setColor(cyan);
 
         String offsetText =
-                String.format("%+.0f ms", rhythmOffset);
+                String.format("%+.0f ms", settings.rhythmOffset());
 
         font.draw(
                 batch,
@@ -575,7 +581,7 @@ public class SettingsScreen extends ScreenAdapter {
 
         drawSlider(sfxSliderX, sfxSliderY, audio.getSfxVolume(), pink, true);
 
-        float offsetValue = (rhythmOffset + 100f) / 200f;
+        float offsetValue = (settings.rhythmOffset() + 100f) / 200f;
 
         drawSlider(offsetSliderX, offsetSliderY, offsetValue, purple, false);
     }
@@ -684,7 +690,7 @@ public class SettingsScreen extends ScreenAdapter {
         shapes.begin(ShapeRenderer.ShapeType.Filled);
 
         shapes.setColor(
-                beatGuide ? cyan : Color.DARK_GRAY
+                settings.beatGuide() ? cyan : Color.DARK_GRAY
         );
 
         shapes.rect(
@@ -695,10 +701,10 @@ public class SettingsScreen extends ScreenAdapter {
         );
 
         shapes.setColor(
-                beatGuide ? purple : Color.GRAY
+                settings.beatGuide() ? purple : Color.GRAY
         );
 
-        float knobX = beatGuide
+        float knobX = settings.beatGuide()
                 ? beatToggleX + 52
                 : beatToggleX + 18;
 
@@ -982,8 +988,18 @@ public class SettingsScreen extends ScreenAdapter {
         game.setScreen(new MainMenuScreen(game));
     }
 
+    private void saveSettings() {
+        try {
+            settings.save();
+        } catch (IOException e) {
+            Gdx.app.error("SettingsScreen", "Could not save settings", e);
+        }
+    }
+
     @Override
     public void dispose() {
+
+        saveSettings();
 
         if (shapes != null) shapes.dispose();
         if (batch != null) batch.dispose();

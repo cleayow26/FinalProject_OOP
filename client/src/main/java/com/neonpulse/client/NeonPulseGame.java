@@ -17,6 +17,7 @@ import com.neonpulse.client.screens.AccountScreen;
 import com.neonpulse.client.screens.GameplayScreen;
 import com.neonpulse.client.screens.MainMenuScreen;
 import com.neonpulse.client.screens.ScorePanelScreen;
+import com.neonpulse.client.settings.GameSettings;
 import com.neonpulse.client.systems.AudioManager;
 
 import java.io.IOException;
@@ -34,6 +35,7 @@ public class NeonPulseGame extends Game {
     private final ScoreGateway scores;
     private final TokenStore tokens;
     private final BackendUrlSettings urlSettings;
+    private final GameSettings settings;
     private AuthGateway auth;
     private String backendUrl;
     private PlayerAccount account;
@@ -43,17 +45,23 @@ public class NeonPulseGame extends Game {
             AuthGateway auth,
             TokenStore tokens,
             BackendUrlSettings urlSettings,
-            String backendUrl
+            String backendUrl,
+            GameSettings settings
     ) {
         this.scores = scores;
         this.auth = auth;
         this.tokens = tokens;
         this.urlSettings = urlSettings;
         this.backendUrl = backendUrl;
+        this.settings = settings;
     }
 
     public ScoreGateway scores() {
         return scores;
+    }
+
+    public GameSettings settings() {
+        return settings;
     }
 
     public String backendUrl() {
@@ -106,7 +114,10 @@ public class NeonPulseGame extends Game {
 
     @Override
     public void create() {
-        AudioManager.getInstance().init();
+        AudioManager audio = AudioManager.getInstance();
+        audio.init();
+        audio.setMusicVolume(settings.musicVolume());
+        audio.setSfxVolume(settings.sfxVolume());
         if (auth == null) {
             showMenu();
         } else {
