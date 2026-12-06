@@ -12,9 +12,7 @@ import com.neonpulse.client.backend.TokenStore;
 import com.neonpulse.client.model.PlayerAccount;
 import com.neonpulse.client.model.RunResult;
 import com.neonpulse.client.model.RunTally;
-import com.neonpulse.client.rhythm.JudgementStrategy;
 import com.neonpulse.client.screens.AccountScreen;
-import com.neonpulse.client.screens.GameplayScreen;
 import com.neonpulse.client.screens.MainMenuScreen;
 import com.neonpulse.client.screens.ScorePanelScreen;
 import com.neonpulse.client.settings.GameSettings;
@@ -59,6 +57,14 @@ public class NeonPulseGame extends Game {
 
     public ScoreGateway scores() {
         return scores;
+    }
+
+    /**
+     * Where scores are saved and read: the backend when connected, the local
+     * SQLite store otherwise. Saving and reading must use the same one.
+     */
+    public ScoreGateway activeScores() {
+        return auth instanceof ScoreGateway backend ? backend : scores;
     }
 
     public GameSettings settings() {
@@ -149,20 +155,16 @@ public class NeonPulseGame extends Game {
 
     public CompletableFuture<RunResult> saveScore(RunTally tally) {
         PlayerAccount player = account();
-        return CompletableFuture.supplyAsync(() -> scores.submitRun(player, tally));
+        ScoreGateway target = activeScores();
+        return CompletableFuture.supplyAsync(() -> target.submitRun(player, tally));
     }
 
     public void showMenu() {
         changeScreen(new MainMenuScreen(this));
     }
 
-    public void showResult(RunTally tally, boolean completed, int levelIndex, JudgementStrategy strategy) {
-        Runnable retry = () -> changeScreen(new GameplayScreen(this, levelIndex, strategy));
-        changeScreen(ScorePanelScreen.result(this, scores, tally, completed, retry));
-    }
-
     public void showLeaderboard() {
-        changeScreen(ScorePanelScreen.leaderboard(this, scores));
+        changeScreen(ScorePanelScreen.leaderboard(this, activeScores()));
     }
 
     private void changeScreen(Screen next) {

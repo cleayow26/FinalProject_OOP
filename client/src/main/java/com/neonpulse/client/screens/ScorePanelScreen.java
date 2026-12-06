@@ -60,7 +60,9 @@ public final class ScorePanelScreen extends DesktopPanelScreen {
             panel.add(label(completed ? "Level complete" : "Run over", INFO, 1.35f)).row();
             panel.add(label(run.perfect() + " perfect  /  " + run.good() + " good  /  "
                     + run.miss() + " miss", CYAN, 1.4f)).padTop(8).row();
-            setStatus("This score stays on this device.", INFO);
+            setStatus(game.isBackendConnected()
+                    ? "This score is saved to the global leaderboard."
+                    : "This score stays on this device.", INFO);
         } else {
             panel.add(label("Leaderboard", CYAN, 2.2f)).padBottom(8).row();
         }
@@ -114,7 +116,9 @@ public final class ScorePanelScreen extends DesktopPanelScreen {
                 focus(primary);
                 return;
             }
-            setStatus("Saved " + result.score() + " pts on this device.", CYAN);
+            setStatus("Saved " + result.score() + (game.isBackendConnected()
+                    ? " pts to the global leaderboard."
+                    : " pts on this device."), CYAN);
             primary.setText("Saved");
             focus(playAgain);
         }));

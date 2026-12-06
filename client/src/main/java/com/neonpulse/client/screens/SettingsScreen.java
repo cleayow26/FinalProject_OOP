@@ -986,7 +986,7 @@ public class SettingsScreen extends ScreenAdapter {
 
     private void goBack() {
 
-        game.setScreen(new MainMenuScreen(game));
+        game.showMenu();
     }
 
     private void saveSettings() {
