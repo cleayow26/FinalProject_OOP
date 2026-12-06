@@ -14,7 +14,11 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.neonpulse.client.NeonPulseGame;
+import com.neonpulse.client.model.LeaderboardRow;
 import com.neonpulse.client.ui.Fonts;
+
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 public class LeaderboardScreen extends ScreenAdapter {
 
@@ -38,7 +42,11 @@ public class LeaderboardScreen extends ScreenAdapter {
     private final Rectangle backButton = new Rectangle();
     private boolean disposed;
 
-    private final String[][] leaderboard = {
+    private static final int ROW_LIMIT = 7;
+    private static final String DEMO_FOOTER =
+            "DEMO DATA  |  REAL SCORES WILL BE CONNECTED TO BACKEND";
+
+    private static final String[][] DEMO_ROWS = {
             {"01", "NEON_KING", "985,400", "x42"},
             {"02", "CYBERGIRL", "872,150", "x38"},
             {"03", "PULSE_X", "791,800", "x35"},
@@ -47,6 +55,10 @@ public class LeaderboardScreen extends ScreenAdapter {
             {"06", "GHOST", "598,750", "x26"},
             {"07", "VORTEX", "521,300", "x24"}
     };
+
+    private String[][] leaderboard = DEMO_ROWS;
+    private String footer = DEMO_FOOTER;
+    private Source source = Source.DEMO;
 
     public LeaderboardScreen(NeonPulseGame game) {
         this.game = game;
@@ -90,6 +102,8 @@ public class LeaderboardScreen extends ScreenAdapter {
                 return false;
             }
         });
+
+        loadBoard();
     }
 
     @Override
@@ -347,9 +361,8 @@ public class LeaderboardScreen extends ScreenAdapter {
 
         batch.begin();
 
-        smallFont.setColor(muted);
+        smallFont.setColor(source == Source.LIVE ? cyan : muted);
 
-        String footer = "DEMO DATA  |  REAL SCORES WILL BE CONNECTED TO BACKEND";
         layout.setText(smallFont, footer);
 
         smallFont.draw(
@@ -360,6 +373,77 @@ public class LeaderboardScreen extends ScreenAdapter {
         );
 
         batch.end();
+    }
+
+    private void loadBoard() {
+        CompletableFuture.supplyAsync(this::fetchBoard).whenComplete((loaded, failure) -> {
+            if (failure != null) {
+                return;
+            }
+            Gdx.app.postRunnable(() -> {
+                if (disposed) {
+                    return;
+                }
+                leaderboard = loaded.rows();
+                source = loaded.source();
+                footer = loaded.footer();
+            });
+        });
+    }
+
+    private Board fetchBoard() {
+        boolean connected = game.isBackendConnected();
+        if (connected) {
+            try {
+                List<LeaderboardRow> online = game.leaderboardScores().getLeaderboard(ROW_LIMIT);
+                if (!online.isEmpty()) {
+                    return new Board(toRows(online), Source.LIVE,
+                            "LIVE  |  GLOBAL SCORES FROM BACKEND");
+                }
+            } catch (RuntimeException ignored) {
+                // Backend unreachable or session expired: fall back to local scores.
+            }
+        }
+        try {
+            List<LeaderboardRow> local = game.scores().getLeaderboard(ROW_LIMIT);
+            if (!local.isEmpty()) {
+                return new Board(toRows(local), Source.LOCAL,
+                        "LOCAL SCORES  |  SAVED ON THIS DEVICE");
+            }
+        } catch (RuntimeException ignored) {
+            // Local store unreadable: fall back to the demo board.
+        }
+        return new Board(DEMO_ROWS, Source.DEMO, DEMO_FOOTER);
+    }
+
+    private static String[][] toRows(List<LeaderboardRow> entries) {
+        String[][] rows = new String[entries.size()][];
+        for (int i = 0; i < entries.size(); i++) {
+            LeaderboardRow entry = entries.get(i);
+            rows[i] = new String[] {
+                    String.format("%02d", entry.rank()),
+                    displayName(entry.username()),
+                    String.format("%,d", entry.score()),
+                    "--"
+            };
+        }
+        return rows;
+    }
+
+    private static String displayName(String username) {
+        if (username == null || username.isBlank()) {
+            return "UNKNOWN";
+        }
+        return username.length() <= 24 ? username : username.substring(0, 21) + "...";
+    }
+
+    private enum Source {
+        DEMO,
+        LOCAL,
+        LIVE
+    }
+
+    private record Board(String[][] rows, Source source, String footer) {
     }
 
     private void goBack() {

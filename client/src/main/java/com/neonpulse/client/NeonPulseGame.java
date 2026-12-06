@@ -61,6 +61,11 @@ public class NeonPulseGame extends Game {
         return scores;
     }
 
+    /** The gateway the leaderboard reads: the backend when connected, the local store otherwise. */
+    public ScoreGateway leaderboardScores() {
+        return auth instanceof ScoreGateway backend ? backend : scores;
+    }
+
     public GameSettings settings() {
         return settings;
     }
